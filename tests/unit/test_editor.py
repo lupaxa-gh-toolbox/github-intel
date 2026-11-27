@@ -41,10 +41,7 @@ def test_owner_settings_apply_to_each_repository(tmp_path: Path) -> None:
 def test_add_preserves_comments_and_rejects_duplicates(tmp_path: Path) -> None:
     config = write_default_files(tmp_path)
     repositories = tmp_path / "repositories.yml"
-    repositories.write_text(
-        "# keep me\norganisations:\n  - name: acme\n    repositories:\n      - demo\n",
-        encoding="utf-8",
-    )
+    repositories.write_text("# keep me\norganisations:\n  - name: acme\n    repositories:\n      - demo\n", encoding="utf-8")
     service = Service(config, tmp_path / "data", token_provider=lambda: None)
     service.add("acme/other", "third-party", "watchlist", ["python"])
     text = repositories.read_text(encoding="utf-8")

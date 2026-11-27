@@ -37,13 +37,7 @@ API_VERSION: Final[str] = "2022-11-28"
 DEFAULT_PROFILE: Final[str] = "upstream"
 UNGROUPED: Final[str] = "ungrouped"
 
-CHECK_NAMES: Final[tuple[str, ...]] = (
-    "releases",
-    "workflows",
-    "issues",
-    "pull_requests",
-    "quality",
-)
+CHECK_NAMES: Final[tuple[str, ...]] = ("releases", "workflows", "issues", "pull_requests", "quality")
 
 EXIT_SUCCESS: Final[int] = 0
 EXIT_ERROR: Final[int] = 1

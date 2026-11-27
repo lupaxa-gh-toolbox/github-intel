@@ -14,12 +14,7 @@ from typer.testing import CliRunner
 from lupaxa.github_intel.app import Service
 from lupaxa.github_intel.cli import app, syncing as real_syncing
 from lupaxa.github_intel.config.defaults import write_default_files
-from lupaxa.github_intel.constants import (
-    EXIT_CONFIG,
-    EXIT_SUCCESS,
-    EXIT_SYNC,
-    PROGRAM_VERSION_STRING,
-)
+from lupaxa.github_intel.constants import EXIT_CONFIG, EXIT_SUCCESS, EXIT_SYNC, PROGRAM_VERSION_STRING
 from lupaxa.github_intel.storage.database import Database, StoredCheck
 
 runner = CliRunner()
@@ -30,10 +25,7 @@ def _plain(text: str) -> str:
     return _ANSI.sub("", text)
 
 
-def test_sync_ctrl_c_exits_without_a_traceback(
-    tmp_path: Path,
-    monkeypatch,
-) -> None:
+def test_sync_ctrl_c_exits_without_a_traceback(tmp_path: Path, monkeypatch) -> None:
     config = write_default_files(tmp_path / "config")
     monkeypatch.setenv("GITHUB_INTEL_DATA_DIR", str(tmp_path / "data"))
 
@@ -51,16 +43,10 @@ def test_sync_ctrl_c_exits_without_a_traceback(
     assert "Traceback" not in result.stderr
 
 
-def test_sync_too_soon_prints_before_the_progress_bar(
-    tmp_path: Path,
-    monkeypatch,
-) -> None:
+def test_sync_too_soon_prints_before_the_progress_bar(tmp_path: Path, monkeypatch) -> None:
     config = write_default_files(tmp_path / "config")
     text = config.read_text(encoding="utf-8")
-    config.write_text(
-        text.replace("interval: 0\n", "interval: 3600\n"),
-        encoding="utf-8",
-    )
+    config.write_text(text.replace("interval: 0\n", "interval: 3600\n"), encoding="utf-8")
     data = tmp_path / "data"
     monkeypatch.setenv("GITHUB_INTEL_DATA_DIR", str(data))
 
@@ -90,16 +76,10 @@ def test_sync_too_soon_prints_before_the_progress_bar(
     assert "\nWait " in error
 
 
-def test_reset_deletes_the_cache_and_keeps_configuration(
-    tmp_path: Path,
-    monkeypatch,
-) -> None:
+def test_reset_deletes_the_cache_and_keeps_configuration(tmp_path: Path, monkeypatch) -> None:
     config = write_default_files(tmp_path / "config")
     text = config.read_text(encoding="utf-8")
-    config.write_text(
-        text.replace("interval: 0\n", "interval: 3600\n"),
-        encoding="utf-8",
-    )
+    config.write_text(text.replace("interval: 0\n", "interval: 3600\n"), encoding="utf-8")
     data = tmp_path / "data"
     monkeypatch.setenv("GITHUB_INTEL_DATA_DIR", str(data))
 
@@ -123,10 +103,7 @@ def test_reset_deletes_the_cache_and_keeps_configuration(
     asyncio.run(Service(config, data).assert_sync_allowed(force=False))
 
 
-def test_reset_keeps_the_cache_without_confirmation(
-    tmp_path: Path,
-    monkeypatch,
-) -> None:
+def test_reset_keeps_the_cache_without_confirmation(tmp_path: Path, monkeypatch) -> None:
     config = write_default_files(tmp_path / "config")
     data = tmp_path / "data"
     monkeypatch.setenv("GITHUB_INTEL_DATA_DIR", str(data))
@@ -161,15 +138,9 @@ def test_version_exits_zero() -> None:
 def test_list_json_contains_only_data(tmp_path: Path, monkeypatch) -> None:
     config = write_default_files(tmp_path / "config")
     repositories = config.parent / "repositories.yml"
-    repositories.write_text(
-        "organisations:\n  - name: acme\n    repositories:\n      - demo\n",
-        encoding="utf-8",
-    )
+    repositories.write_text("organisations:\n  - name: acme\n    repositories:\n      - demo\n", encoding="utf-8")
     monkeypatch.setenv("GITHUB_INTEL_DATA_DIR", str(tmp_path / "data"))
-    result = runner.invoke(
-        app,
-        ["--config", str(config), "repo", "list", "--format", "json"],
-    )
+    result = runner.invoke(app, ["--config", str(config), "repo", "list", "--format", "json"])
     assert result.exit_code == EXIT_SUCCESS
     assert result.stdout.startswith("[\n")
     assert '"Organisation": "acme"' in result.stdout
@@ -197,16 +168,7 @@ def _display(config: Path, body: str) -> None:
 
 def test_view_flag_selects_the_list(tmp_path: Path, monkeypatch) -> None:
     config = write_default_files(tmp_path / "config")
-    _display(
-        config,
-        "  date_format: DD/MM/YYYY HH:mm UTC\n"
-        "  view: default\n"
-        "  views:\n"
-        "    compact:\n"
-        "      list:\n"
-        "        - Repository\n"
-        "        - Status\n",
-    )
+    _display(config, "  date_format: DD/MM/YYYY HH:mm UTC\n  view: default\n  views:\n    compact:\n      list:\n        - Repository\n        - Status\n")
     monkeypatch.setenv("GITHUB_INTEL_DATA_DIR", str(tmp_path / "data"))
     Service(config, tmp_path / "data").add("acme/demo", None, None, [])
     result = runner.invoke(
@@ -241,36 +203,21 @@ def test_view_flag_selects_the_list(tmp_path: Path, monkeypatch) -> None:
     assert "Unknown view: missing" in _plain(missing.stderr)
 
 
-def test_tui_view_flag_rejects_an_unknown_name(
-    tmp_path: Path,
-    monkeypatch,
-) -> None:
+def test_tui_view_flag_rejects_an_unknown_name(tmp_path: Path, monkeypatch) -> None:
     config = write_default_files(tmp_path / "config")
     monkeypatch.setenv("GITHUB_INTEL_DATA_DIR", str(tmp_path / "data"))
     started: list[object] = []
-    monkeypatch.setattr(
-        "lupaxa.github_intel.cli.run_tui",
-        lambda *args, **kwargs: started.append(args),
-    )
-    result = runner.invoke(
-        app,
-        ["--config", str(config), "tui", "--view", "missing"],
-    )
+    monkeypatch.setattr("lupaxa.github_intel.cli.run_tui", lambda *args, **kwargs: started.append(args))
+    result = runner.invoke(app, ["--config", str(config), "tui", "--view", "missing"])
     assert result.exit_code == EXIT_CONFIG
     assert "Unknown view: missing" in _plain(result.stderr)
     assert started == []
-    known = runner.invoke(
-        app,
-        ["--config", str(config), "tui", "--view", "default"],
-    )
+    known = runner.invoke(app, ["--config", str(config), "tui", "--view", "default"])
     assert known.exit_code == EXIT_SUCCESS
     assert len(started) == 1
 
 
-def test_repo_show_json_keeps_status_and_the_releases_check(
-    tmp_path: Path,
-    monkeypatch,
-) -> None:
+def test_repo_show_json_keeps_status_and_the_releases_check(tmp_path: Path, monkeypatch) -> None:
     config = write_default_files(tmp_path / "config")
     data = tmp_path / "data"
     monkeypatch.setenv("GITHUB_INTEL_DATA_DIR", str(data))
@@ -278,25 +225,11 @@ def test_repo_show_json_keeps_status_and_the_releases_check(
 
     async def seed() -> None:
         database = Database(data / "cache.sqlite")
-        await database.save(
-            "acme/demo",
-            "metadata",
-            body={},
-            etag=None,
-            error="boom",
-            keep_body=False,
-        )
+        await database.save("acme/demo", "metadata", body={}, etag=None, error="boom", keep_body=False)
         await database.save_checks(
             "acme/demo",
             [
-                StoredCheck(
-                    "acme/demo",
-                    "releases",
-                    "Current",
-                    "Up to date.",
-                    False,
-                    0,
-                ),
+                StoredCheck("acme/demo", "releases", "Current", "Up to date.", False, 0),
             ],
         )
         await database.close()
@@ -321,19 +254,9 @@ def test_repo_show_json_keeps_status_and_the_releases_check(
     assert payload["Check releases"] == "Current — Up to date."
 
 
-def test_repo_show_json_uses_the_configured_detail(
-    tmp_path: Path,
-    monkeypatch,
-) -> None:
+def test_repo_show_json_uses_the_configured_detail(tmp_path: Path, monkeypatch) -> None:
     config = write_default_files(tmp_path / "config")
-    _display(
-        config,
-        "  date_format: DD/MM/YYYY HH:mm UTC\n"
-        "  views:\n"
-        "    default:\n"
-        "      detail:\n"
-        "        - Repository\n",
-    )
+    _display(config, "  date_format: DD/MM/YYYY HH:mm UTC\n  views:\n    default:\n      detail:\n        - Repository\n")
     monkeypatch.setenv("GITHUB_INTEL_DATA_DIR", str(tmp_path / "data"))
     Service(config, tmp_path / "data").add("acme/demo", None, None, [])
     result = runner.invoke(
@@ -355,10 +278,7 @@ def test_repo_show_json_uses_the_configured_detail(
     assert payload["Repository"] == "demo"
 
 
-def test_repo_show_json_and_csv_keep_hardcoded_checks(
-    tmp_path: Path,
-    monkeypatch,
-) -> None:
+def test_repo_show_json_and_csv_keep_hardcoded_checks(tmp_path: Path, monkeypatch) -> None:
     config = write_default_files(tmp_path / "config")
     monkeypatch.setenv("GITHUB_INTEL_DATA_DIR", str(tmp_path / "data"))
     Service(config, tmp_path / "data").add("acme/demo", None, None, [])
@@ -398,10 +318,7 @@ def test_repo_show_json_and_csv_keep_hardcoded_checks(
     assert "Checks" in header
 
 
-def test_config_init_writes_defaults_and_force_replaces_them(
-    tmp_path: Path,
-    monkeypatch,
-) -> None:
+def test_config_init_writes_defaults_and_force_replaces_them(tmp_path: Path, monkeypatch) -> None:
     monkeypatch.setenv("GITHUB_INTEL_CONFIG_DIR", str(tmp_path / "config"))
     created = runner.invoke(app, ["config", "init"])
     assert created.exit_code == EXIT_SUCCESS

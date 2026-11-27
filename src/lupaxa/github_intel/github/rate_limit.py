@@ -18,11 +18,7 @@ __all__ = [
 class RateLimitController:
     """Track remaining quota and pause every worker when GitHub asks."""
 
-    def __init__(
-        self,
-        clock: Callable[[], float] | None = None,
-        sleeper: Callable[[float], asyncio.Future[None]] | None = None,
-    ) -> None:
+    def __init__(self, clock: Callable[[], float] | None = None, sleeper: Callable[[float], asyncio.Future[None]] | None = None) -> None:
         """
         Create a controller.
 
@@ -39,12 +35,7 @@ class RateLimitController:
         self._on_wait: Callable[[float], None] | None = None
         self.pauses = 0
 
-    def observe(
-        self,
-        status: int,
-        headers: dict[str, str],
-        now: float | None = None,
-    ) -> None:
+    def observe(self, status: int, headers: dict[str, str], now: float | None = None) -> None:
         """
         Record rate-limit headers from one response.
 

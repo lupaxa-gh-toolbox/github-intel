@@ -102,18 +102,10 @@ def resolve_profile(
     for check, value in (overrides or {}).items():
         enabled[check] = value
         sources[check] = "repository"
-    return ResolvedProfile(
-        name=name,
-        chain=chain,
-        enabled=enabled,
-        sources=sources,
-    )
+    return ResolvedProfile(name=name, chain=chain, enabled=enabled, sources=sources)
 
 
-def _inheritance_chain(
-    profiles: dict[str, ProfileSpec],
-    name: str,
-) -> tuple[str, ...]:
+def _inheritance_chain(profiles: dict[str, ProfileSpec], name: str) -> tuple[str, ...]:
     chain: list[str] = []
     seen: set[str] = set()
     current: str | None = name
@@ -130,12 +122,7 @@ def _inheritance_chain(
     return tuple(chain)
 
 
-def _apply_profile(
-    spec: ProfileSpec,
-    profile_name: str,
-    enabled: dict[str, bool],
-    sources: dict[str, str],
-) -> None:
+def _apply_profile(spec: ProfileSpec, profile_name: str, enabled: dict[str, bool], sources: dict[str, str]) -> None:
     for check in CHECK_NAMES:
         value = getattr(spec, check)
         if isinstance(value, bool):

@@ -6,14 +6,7 @@ from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 
 from rich.console import Console
-from rich.progress import (
-    BarColumn,
-    MofNCompleteColumn,
-    Progress,
-    SpinnerColumn,
-    TextColumn,
-    TimeElapsedColumn,
-)
+from rich.progress import BarColumn, MofNCompleteColumn, Progress, SpinnerColumn, TextColumn, TimeElapsedColumn
 from rich.table import Table
 from rich.text import Text
 
@@ -21,14 +14,7 @@ from lupaxa.github_intel.config.profiles import ResolvedProfile
 from lupaxa.github_intel.dates import DEFAULT_DATE_FORMAT, format_timestamp
 from lupaxa.github_intel.layout import RIGHT_ALIGNED, hardcoded_list
 from lupaxa.github_intel.sync.engine import SyncReport
-from lupaxa.github_intel.views import (
-    RepositoryView,
-    detail_rows,
-    field_text,
-    status_style,
-    visibility_style,
-    workflow_text,
-)
+from lupaxa.github_intel.views import RepositoryView, detail_rows, field_text, status_style, visibility_style, workflow_text
 
 __all__ = [
     "print_detail",
@@ -65,12 +51,7 @@ def stderr_console() -> Console:
     return Console(stderr=True)
 
 
-def print_repos(
-    views: list[RepositoryView],
-    *,
-    date_format: str = DEFAULT_DATE_FORMAT,
-    fields: tuple[str, ...] | None = None,
-) -> None:
+def print_repos(views: list[RepositoryView], *, date_format: str = DEFAULT_DATE_FORMAT, fields: tuple[str, ...] | None = None) -> None:
     """
     Print a repository table.
 
@@ -84,21 +65,13 @@ def print_repos(
     columns = hardcoded_list(views) if fields is None else fields
     table = Table(title="Repositories", header_style="bold cyan")
     for column in columns:
-        table.add_column(
-            column,
-            justify="right" if column in RIGHT_ALIGNED else "left",
-        )
+        table.add_column(column, justify="right" if column in RIGHT_ALIGNED else "left")
     for view in views:
         table.add_row(*list_row(view, columns, date_format))
     stdout_console().print(table)
 
 
-def print_detail(
-    view: RepositoryView,
-    *,
-    date_format: str = DEFAULT_DATE_FORMAT,
-    fields: tuple[str, ...] | None = None,
-) -> None:
+def print_detail(view: RepositoryView, *, date_format: str = DEFAULT_DATE_FORMAT, fields: tuple[str, ...] | None = None) -> None:
     """
     Print one repository as a field and value table.
 
@@ -153,9 +126,7 @@ def print_sync(report: SyncReport) -> None:
 
     """
 
-    title = (
-        "Synchronisation cancelled" if report.cancelled else "Synchronisation completed"
-    )
+    title = "Synchronisation cancelled" if report.cancelled else "Synchronisation completed"
     lines = [
         title,
         "",
@@ -206,26 +177,13 @@ def syncing() -> Iterator[Callable[[SyncReport], None]]:
         yield emit
         return
 
-    progress = Progress(
-        SpinnerColumn(),
-        TextColumn("[progress.description]{task.description}"),
-        BarColumn(),
-        MofNCompleteColumn(),
-        TimeElapsedColumn(),
-        console=console,
-        transient=True,
-    )
+    progress = Progress(SpinnerColumn(), TextColumn("[progress.description]{task.description}"), BarColumn(), MofNCompleteColumn(), TimeElapsedColumn(), console=console, transient=True)
     with progress:
         task = progress.add_task("Synchronising", total=None)
 
         def update(report: SyncReport) -> None:
             done = report.successful + report.failed
-            progress.update(
-                task,
-                completed=done,
-                total=report.repositories or None,
-                description=_status_line(report),
-            )
+            progress.update(task, completed=done, total=report.repositories or None, description=_status_line(report))
 
         yield update
 
@@ -233,12 +191,7 @@ def syncing() -> Iterator[Callable[[SyncReport], None]]:
 def _status_line(report: SyncReport) -> str:
     done = report.successful + report.failed
     name = report.latest or "Synchronising"
-    line = (
-        f"{name}  {done}/{report.repositories}"
-        f"  requests {report.requests}"
-        f"  cache {report.cache_hits}"
-        f"  failed {report.failed}"
-    )
+    line = f"{name}  {done}/{report.repositories}  requests {report.requests}  cache {report.cache_hits}  failed {report.failed}"
     if report.rate_wait > 0:
         remaining = _wait_label(report.rate_wait)
         return f"{line}  waiting for GitHub rate limit, requests resume in {remaining}"
@@ -255,11 +208,7 @@ def _wait_label(seconds: float) -> str:
     return f"{secs}s"
 
 
-def list_row(
-    view: RepositoryView,
-    fields: tuple[str, ...],
-    date_format: str,
-) -> tuple[str | Text, ...]:
+def list_row(view: RepositoryView, fields: tuple[str, ...], date_format: str) -> tuple[str | Text, ...]:
     """
     Paint one repository list row.
 
@@ -341,11 +290,7 @@ def _cache_style(value: str) -> str:
     return ""
 
 
-def format_time(
-    value: float | None,
-    *,
-    date_format: str = DEFAULT_DATE_FORMAT,
-) -> str:
+def format_time(value: float | None, *, date_format: str = DEFAULT_DATE_FORMAT) -> str:
     """
     Format a cache timestamp.
 

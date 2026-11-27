@@ -12,16 +12,8 @@ from lupaxa.github_intel.errors import ConfigError
 
 def _profiles() -> dict[str, ProfileSpec]:
     return {
-        "base": ProfileSpec(
-            releases=True,
-            workflows=False,
-            issues=False,
-        ),
-        "maintained": ProfileSpec(
-            extends="base",
-            workflows=True,
-            issues=True,
-        ),
+        "base": ProfileSpec(releases=True, workflows=False, issues=False),
+        "maintained": ProfileSpec(extends="base", workflows=True, issues=True),
         "critical": ProfileSpec(extends="maintained"),
     }
 
@@ -49,16 +41,7 @@ def test_unknown_profile_key_is_rejected() -> None:
 
 
 def test_config_defaults_apply_when_a_profile_omits_the_flag() -> None:
-    resolved = resolve_profile(
-        {"plain": ProfileSpec()},
-        "plain",
-        {},
-        releases=True,
-        workflows=False,
-        issues=True,
-        pull_requests=False,
-        quality=True,
-    )
+    resolved = resolve_profile({"plain": ProfileSpec()}, "plain", {}, releases=True, workflows=False, issues=True, pull_requests=False, quality=True)
     assert resolved.enabled["releases"] is True
     assert resolved.enabled["workflows"] is False
     assert resolved.enabled["issues"] is True
@@ -68,13 +51,7 @@ def test_config_defaults_apply_when_a_profile_omits_the_flag() -> None:
 
 
 def test_profile_overrides_a_config_default() -> None:
-    resolved = resolve_profile(
-        {"custom": ProfileSpec(releases=False, workflows=True)},
-        "custom",
-        {},
-        releases=True,
-        workflows=False,
-    )
+    resolved = resolve_profile({"custom": ProfileSpec(releases=False, workflows=True)}, "custom", {}, releases=True, workflows=False)
     assert resolved.enabled["releases"] is False
     assert resolved.sources["releases"] == "custom"
     assert resolved.enabled["workflows"] is True
@@ -90,12 +67,7 @@ def test_pull_requests_and_quality_default_to_on() -> None:
 
 def test_profile_can_turn_pull_requests_and_quality_off() -> None:
     profiles = _profiles()
-    profiles["quiet"] = ProfileSpec(
-        extends="maintained",
-        pull_requests=False,
-        quality=False,
-        issues=False,
-    )
+    profiles["quiet"] = ProfileSpec(extends="maintained", pull_requests=False, quality=False, issues=False)
     resolved = resolve_profile(profiles, "quiet", {})
     assert resolved.enabled["pull_requests"] is False
     assert resolved.enabled["quality"] is False

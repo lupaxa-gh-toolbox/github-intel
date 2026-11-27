@@ -10,19 +10,9 @@ from rich.text import Text
 from lupaxa.github_intel.config.loader import LoadedConfig
 from lupaxa.github_intel.config.models import RepositorySpec
 from lupaxa.github_intel.config.profiles import check_defaults, resolve_profile
-from lupaxa.github_intel.dates import (
-    DEFAULT_DATE_FORMAT,
-    format_date,
-    format_timestamp,
-    normalize_instant,
-)
+from lupaxa.github_intel.dates import DEFAULT_DATE_FORMAT, format_date, format_timestamp, normalize_instant
 from lupaxa.github_intel.storage.database import Document, StoredCheck
-from lupaxa.github_intel.sync.summary import (
-    ahead_count,
-    format_count,
-    latest_published,
-    workflow_label,
-)
+from lupaxa.github_intel.sync.summary import ahead_count, format_count, latest_published, workflow_label
 
 __all__ = [
     "RepositoryView",
@@ -88,12 +78,7 @@ class RepositoryView:
     dependencies_reason: str
 
 
-def build_view(
-    loaded: LoadedConfig,
-    repository: RepositorySpec,
-    documents: list[Document],
-    checks: list[StoredCheck],
-) -> RepositoryView:
+def build_view(loaded: LoadedConfig, repository: RepositorySpec, documents: list[Document], checks: list[StoredCheck]) -> RepositoryView:
     """
     Combine configuration with cached documents.
 
@@ -117,12 +102,7 @@ def build_view(
     statuses = _statuses(repository, metadata, loaded.config.sync.cache.metadata_ttl)
     summary = _summary(documents)
     profile_name = repository.profile or loaded.config.defaults.profile
-    resolved = resolve_profile(
-        loaded.profiles,
-        profile_name,
-        repository.checks,
-        **check_defaults(loaded.config.defaults),
-    )
+    resolved = resolve_profile(loaded.profiles, profile_name, repository.checks, **check_defaults(loaded.config.defaults))
     checks = _shown_checks(checks)
     ahead = _ahead(summary, documents)
     return RepositoryView(
@@ -170,13 +150,7 @@ def build_view(
     )
 
 
-def field_text(
-    view: RepositoryView,
-    label: str,
-    date_format: str,
-    *,
-    detail: bool,
-) -> str:
+def field_text(view: RepositoryView, label: str, date_format: str, *, detail: bool) -> str:
     """
     Return one catalogue cell.
 
@@ -229,43 +203,18 @@ def field_text(
     if label in cells:
         return cells[label]
     if label == "Pull requests":
-        return _listed_count(
-            label,
-            view.pull_requests_enabled,
-            view.open_pulls,
-            "Pull request checks are disabled.",
-            detail=detail,
-        )
+        return _listed_count(label, view.pull_requests_enabled, view.open_pulls, "Pull request checks are disabled.", detail=detail)
     if label == "Issues":
-        return _listed_count(
-            label,
-            view.issues_enabled,
-            view.open_issues,
-            "Issue checks are disabled.",
-            detail=detail,
-        )
+        return _listed_count(label, view.issues_enabled, view.open_issues, "Issue checks are disabled.", detail=detail)
     if label == "Quality":
         if detail:
-            return _count_row(
-                label,
-                view.quality_enabled,
-                view.codeql,
-                "Quality checks are disabled.",
-                unknown=view.codeql_reason or "Unknown",
-            )[1]
+            return _count_row(label, view.quality_enabled, view.codeql, "Quality checks are disabled.", unknown=view.codeql_reason or "Unknown")[1]
         return quality_text(view.quality_enabled, view.codeql, view.codeql_reason)
     message = f"unknown display field {label!r}."
     raise ValueError(message)
 
 
-def _listed_count(
-    label: str,
-    enabled: bool,
-    value: int | None,
-    reason: str,
-    *,
-    detail: bool,
-) -> str:
+def _listed_count(label: str, enabled: bool, value: int | None, reason: str, *, detail: bool) -> str:
     if detail:
         return _count_row(label, enabled, value, reason)[1]
     if not enabled:
@@ -273,12 +222,7 @@ def _listed_count(
     return format_count(value)
 
 
-def detail_rows(
-    view: RepositoryView,
-    *,
-    date_format: str = DEFAULT_DATE_FORMAT,
-    fields: tuple[str, ...] | None = None,
-) -> tuple[tuple[str, str], ...]:
+def detail_rows(view: RepositoryView, *, date_format: str = DEFAULT_DATE_FORMAT, fields: tuple[str, ...] | None = None) -> tuple[tuple[str, str], ...]:
     """
     Return the field and value rows for one repository.
 
@@ -296,10 +240,7 @@ def detail_rows(
         selected: list[tuple[str, str]] = []
         if view.metadata_error:
             selected.append(("Metadata error", view.metadata_error))
-        selected.extend(
-            (label, field_text(view, label, date_format, detail=True))
-            for label in fields
-        )
+        selected.extend((label, field_text(view, label, date_format, detail=True)) for label in fields)
         return tuple(selected)
 
     org, name = split_identifier(view.repo)
@@ -337,25 +278,9 @@ def detail_rows(
             ("Version", view.version),
             ("Release date", format_date(view.release_date, date_format)),
             ("Ahead", format_count(view.ahead)),
-            _count_row(
-                "Pull requests",
-                view.pull_requests_enabled,
-                view.open_pulls,
-                "Pull request checks are disabled.",
-            ),
-            _count_row(
-                "Issues",
-                view.issues_enabled,
-                view.open_issues,
-                "Issue checks are disabled.",
-            ),
-            _count_row(
-                "Quality",
-                view.quality_enabled,
-                view.codeql,
-                "Quality checks are disabled.",
-                unknown=view.codeql_reason or "Unknown",
-            ),
+            _count_row("Pull requests", view.pull_requests_enabled, view.open_pulls, "Pull request checks are disabled."),
+            _count_row("Issues", view.issues_enabled, view.open_issues, "Issue checks are disabled."),
+            _count_row("Quality", view.quality_enabled, view.codeql, "Quality checks are disabled.", unknown=view.codeql_reason or "Unknown"),
             *_workflow_rows(view),
             ("Dependabot Alerts", _dependabot_text(view)),
             *checks,
@@ -376,10 +301,7 @@ def visibility_style(value: str) -> str:
 
     """
 
-    return {"public": "green", "private": "magenta", "internal": "cyan"}.get(
-        value.strip().casefold(),
-        "",
-    )
+    return {"public": "green", "private": "magenta", "internal": "cyan"}.get(value.strip().casefold(), "")
 
 
 def visibility_text(value: str) -> str | Text:
@@ -423,11 +345,7 @@ def status_style(value: str) -> str:
         return "yellow"
     if label in {"fail", "error", "failure", "unavailable"}:
         return "red"
-    if (
-        "disabled" in label
-        or label in {"not synchronised", "never run"}
-        or label.startswith("skipped")
-    ):
+    if "disabled" in label or label in {"not synchronised", "never run"} or label.startswith("skipped"):
         return "dim"
     return ""
 
@@ -451,13 +369,7 @@ def split_identifier(identifier: str) -> tuple[str, str]:
 
 
 def select_repositories(
-    loaded: LoadedConfig,
-    *,
-    group: str | None = None,
-    profile: str | None = None,
-    tag: str | None = None,
-    repo: str | None = None,
-    enabled_only: bool = False,
+    loaded: LoadedConfig, *, group: str | None = None, profile: str | None = None, tag: str | None = None, repo: str | None = None, enabled_only: bool = False
 ) -> tuple[RepositorySpec, ...]:
     """
     Filter the configured collection.
@@ -484,9 +396,7 @@ def select_repositories(
         name = repository.profile or loaded.config.defaults.profile
         if profile is not None and name != profile:
             continue
-        if tag is not None and tag.casefold() not in {
-            item.casefold() for item in repository.tags
-        }:
+        if tag is not None and tag.casefold() not in {item.casefold() for item in repository.tags}:
             continue
         if repo is not None and repository.repo.casefold() != repo.casefold():
             continue
@@ -495,19 +405,10 @@ def select_repositories(
 
 
 def _shown_checks(checks: list[StoredCheck]) -> list[StoredCheck]:
-    return [
-        item
-        for item in checks
-        if item.name not in {"issues", "security"}
-        and not item.name.startswith("standards:")
-    ]
+    return [item for item in checks if item.name not in {"issues", "security"} and not item.name.startswith("standards:")]
 
 
-def _statuses(
-    repository: RepositorySpec,
-    metadata: Document | None,
-    ttl: int,
-) -> set[str]:
+def _statuses(repository: RepositorySpec, metadata: Document | None, ttl: int) -> set[str]:
     statuses = {"enabled" if repository.enabled else "disabled"}
     if metadata is None or metadata.fetched_at is None:
         statuses.add("not-synchronised")
@@ -522,11 +423,7 @@ def _statuses(
     return statuses
 
 
-def _headline(
-    repository: RepositorySpec,
-    metadata: Document | None,
-    checks: list[StoredCheck],
-) -> str:
+def _headline(repository: RepositorySpec, metadata: Document | None, checks: list[StoredCheck]) -> str:
     if not repository.enabled:
         return "Disabled"
     if metadata is None or metadata.fetched_at is None:
@@ -704,11 +601,7 @@ def metric_columns(views: list[RepositoryView]) -> tuple[str, ...]:
     """
 
     columns = ["Stars"]
-    for label, enabled, default in (
-        ("Pull requests", "pull_requests_enabled", True),
-        ("Issues", "issues_enabled", False),
-        ("Quality", "quality_enabled", True),
-    ):
+    for label, enabled, default in (("Pull requests", "pull_requests_enabled", True), ("Issues", "issues_enabled", False), ("Quality", "quality_enabled", True)):
         shown = default if not views else any(getattr(view, enabled) for view in views)
         if shown:
             columns.append(label)
@@ -730,15 +623,9 @@ def metric_cells(view: RepositoryView, columns: tuple[str, ...]) -> tuple[str, .
 
     values = {
         "Stars": format_count(view.stars),
-        "Pull requests": (
-            format_count(view.open_pulls) if view.pull_requests_enabled else ""
-        ),
+        "Pull requests": (format_count(view.open_pulls) if view.pull_requests_enabled else ""),
         "Issues": format_count(view.open_issues) if view.issues_enabled else "",
-        "Quality": quality_text(
-            view.quality_enabled,
-            view.codeql,
-            view.codeql_reason,
-        ),
+        "Quality": quality_text(view.quality_enabled, view.codeql, view.codeql_reason),
     }
     return tuple(values[column] for column in columns)
 
@@ -765,14 +652,7 @@ def quality_text(enabled: bool, count: int | None, reason: str = "") -> str:
     return str(count)
 
 
-def _count_row(
-    label: str,
-    enabled: bool,
-    value: int | None,
-    reason: str,
-    *,
-    unknown: str = "",
-) -> tuple[str, str]:
+def _count_row(label: str, enabled: bool, value: int | None, reason: str, *, unknown: str = "") -> tuple[str, str]:
     if not enabled:
         return label, f"SKIPPED — {reason}"
     if value is None and unknown:
@@ -806,10 +686,7 @@ def _check_label(name: str) -> str:
 def _workflow_rows(view: RepositoryView) -> tuple[tuple[str, str], ...]:
     if not view.workflows_enabled:
         return (("Workflows", "SKIPPED — Workflow checks are disabled."),)
-    failed = next(
-        (item for item in view.checks if item.name == "workflows" and item.failure),
-        None,
-    )
+    failed = next((item for item in view.checks if item.name == "workflows" and item.failure), None)
     if failed is not None:
         return (("Workflows", f"{failed.status} — {failed.summary}"),)
     if not view.workflows:

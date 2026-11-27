@@ -40,9 +40,7 @@ async def test_tui_opens_repository_detail(tmp_path: Path) -> None:
         await pilot.press("enter")
         await pilot.pause()
         assert isinstance(pilot.app.screen, RepoDetail)
-        fields = [
-            str(widget.content) for widget in pilot.app.screen.query(".detail-field")
-        ]
+        fields = [str(widget.content) for widget in pilot.app.screen.query(".detail-field")]
         assert "Last push" in fields
         assert "Licence" in fields
         assert "Dependabot Alerts" in fields
@@ -51,10 +49,7 @@ async def test_tui_opens_repository_detail(tmp_path: Path) -> None:
         assert not isinstance(pilot.app.screen, RepoDetail)
 
 
-async def test_tui_explains_a_missing_configuration(
-    tmp_path: Path,
-    monkeypatch,
-) -> None:
+async def test_tui_explains_a_missing_configuration(tmp_path: Path, monkeypatch) -> None:
     monkeypatch.setenv("GITHUB_INTEL_CONFIG_DIR", str(tmp_path / "missing"))
     service = Service(None, tmp_path / "data", token_provider=lambda: None)
     interface = IntelTui(service)
@@ -102,16 +97,7 @@ def _compact_list(config: Path) -> None:
         "        - Watchers\n"
         "        - Forks\n"
     )
-    replacement = (
-        "display:\n"
-        "  date_format: DD/MM/YYYY HH:mm UTC\n"
-        "  view: default\n"
-        "  views:\n"
-        "    compact:\n"
-        "      list:\n"
-        "        - Repository\n"
-        "        - Status\n"
-    )
+    replacement = "display:\n  date_format: DD/MM/YYYY HH:mm UTC\n  view: default\n  views:\n    compact:\n      list:\n        - Repository\n        - Status\n"
     assert original in text
     config.write_text(text.replace(original, replacement, 1), encoding="utf-8")
 
@@ -140,22 +126,13 @@ async def test_tui_switches_views(tmp_path: Path) -> None:
         assert "Organisation" in labels
 
 
-async def test_tui_paints_repository_red_when_metadata_failed(
-    tmp_path: Path,
-) -> None:
+async def test_tui_paints_repository_red_when_metadata_failed(tmp_path: Path) -> None:
     config = write_default_files(tmp_path / "config")
     data = tmp_path / "data"
     service = Service(config, data, token_provider=lambda: None)
     service.add("acme/demo", "third-party", "upstream", [])
     database = Database(data / "cache.sqlite")
-    await database.save(
-        "acme/demo",
-        "metadata",
-        body=None,
-        etag=None,
-        error="boom",
-        keep_body=False,
-    )
+    await database.save("acme/demo", "metadata", body=None, etag=None, error="boom", keep_body=False)
     await database.close()
     interface = IntelTui(service)
     async with interface.run_test() as pilot:

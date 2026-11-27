@@ -289,13 +289,7 @@ class AppConfig(_StrictModel):
 def _repository_name(value: str) -> str:
     text = value.strip()
     owner, separator, name = text.partition("/")
-    invalid = (
-        separator != "/"
-        or "/" in name
-        or owner in {"", ".", ".."}
-        or name in {"", ".", ".."}
-        or any(character.isspace() for character in text)
-    )
+    invalid = separator != "/" or "/" in name or owner in {"", ".", ".."} or name in {"", ".", ".."} or any(character.isspace() for character in text)
     if invalid or not _segment(owner) or not _segment(name):
         message = "repo must be owner/name."
         raise ValueError(message)

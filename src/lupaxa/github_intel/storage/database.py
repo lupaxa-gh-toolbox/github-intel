@@ -155,16 +155,7 @@ class Database:
             return None
         return _document(row)
 
-    async def save(
-        self,
-        repo: str,
-        category: str,
-        *,
-        body: object | None = None,
-        etag: str | None,
-        error: str | None,
-        keep_body: bool,
-    ) -> None:
+    async def save(self, repo: str, category: str, *, body: object | None = None, etag: str | None, error: str | None, keep_body: bool) -> None:
         """
         Insert or update a document and refresh its timestamp.
 
@@ -219,10 +210,7 @@ class Database:
 
         await self.open()
         async with self._lock:
-            await self._connection().execute(
-                "DELETE FROM check_results WHERE repo = ?",
-                (repo,),
-            )
+            await self._connection().execute("DELETE FROM check_results WHERE repo = ?", (repo,))
             await self._connection().executemany(
                 """
                 INSERT INTO check_results (
@@ -230,17 +218,7 @@ class Database:
                 )
                 VALUES (?, ?, ?, ?, ?, ?)
                 """,
-                [
-                    (
-                        item.repo,
-                        item.name,
-                        item.status,
-                        item.summary,
-                        int(item.failure),
-                        item.checked_at,
-                    )
-                    for item in checks
-                ],
+                [(item.repo, item.name, item.status, item.summary, int(item.failure), item.checked_at) for item in checks],
             )
             await self._connection().commit()
 
@@ -308,14 +286,8 @@ class Database:
                 await self._connection().execute("DELETE FROM check_results")
                 await self._connection().execute("DELETE FROM sync_runs")
             else:
-                await self._connection().execute(
-                    "DELETE FROM documents WHERE repo = ?",
-                    (repo,),
-                )
-                await self._connection().execute(
-                    "DELETE FROM check_results WHERE repo = ?",
-                    (repo,),
-                )
+                await self._connection().execute("DELETE FROM documents WHERE repo = ?", (repo,))
+                await self._connection().execute("DELETE FROM check_results WHERE repo = ?", (repo,))
             await self._connection().commit()
 
     async def vacuum(self) -> None:
@@ -352,18 +324,11 @@ class Database:
 
         await self.open()
         async with self._lock:
-            cursor = await self._connection().execute(
-                "SELECT started_at FROM sync_runs ORDER BY started_at DESC LIMIT 1",
-            )
+            cursor = await self._connection().execute("SELECT started_at FROM sync_runs ORDER BY started_at DESC LIMIT 1")
             row = await cursor.fetchone()
         return None if row is None else float(row[0])
 
-    async def record_run(
-        self,
-        started: float,
-        finished: float,
-        stats: dict[str, object],
-    ) -> None:
+    async def record_run(self, started: float, finished: float, stats: dict[str, object]) -> None:
         """
         Append one synchronisation history row.
 
@@ -409,11 +374,4 @@ def _document(row: aiosqlite.Row) -> Document:
 
 
 def _check(row: aiosqlite.Row) -> StoredCheck:
-    return StoredCheck(
-        repo=str(row["repo"]),
-        name=str(row["name"]),
-        status=str(row["status"]),
-        summary=str(row["summary"]),
-        failure=bool(row["failure"]),
-        checked_at=float(row["checked_at"]),
-    )
+    return StoredCheck(repo=str(row["repo"]), name=str(row["name"]), status=str(row["status"]), summary=str(row["summary"]), failure=bool(row["failure"]), checked_at=float(row["checked_at"]))

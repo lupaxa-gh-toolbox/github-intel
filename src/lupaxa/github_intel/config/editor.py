@@ -18,12 +18,7 @@ from pydantic import ValidationError
 from ruamel.yaml import YAML
 from ruamel.yaml.comments import CommentedMap, CommentedSeq
 
-from lupaxa.github_intel.config.loader import (
-    LoadedConfig,
-    load_config,
-    repository_key,
-    validate_repository_file,
-)
+from lupaxa.github_intel.config.loader import LoadedConfig, load_config, repository_key, validate_repository_file
 from lupaxa.github_intel.config.models import RepositorySpec
 from lupaxa.github_intel.errors import ConfigError, NotFound
 
@@ -34,14 +29,7 @@ __all__ = [
 ]
 
 
-def add_repository(
-    config_path: Path,
-    repo: str,
-    *,
-    group: str | None = None,
-    profile: str | None = None,
-    tags: list[str] | None = None,
-) -> None:
+def add_repository(config_path: Path, repo: str, *, group: str | None = None, profile: str | None = None, tags: list[str] | None = None) -> None:
     """
     Append one repository if it is not already configured.
 
@@ -96,11 +84,7 @@ def remove_repository(config_path: Path, repo: str) -> None:
     _edit(config_path, mutate)
 
 
-def set_repository_fields(
-    config_path: Path,
-    repo: str,
-    **fields: bool | str | None,
-) -> None:
+def set_repository_fields(config_path: Path, repo: str, **fields: bool | str | None) -> None:
     """
     Set fields on one configured repository.
 
@@ -126,10 +110,7 @@ def set_repository_fields(
     _edit(config_path, mutate)
 
 
-def _edit(
-    config_path: Path,
-    mutate: Callable[[CommentedSeq | list[Any]], None],
-) -> None:
+def _edit(config_path: Path, mutate: Callable[[CommentedSeq | list[Any]], None]) -> None:
     loaded = load_config(config_path)
     path = loaded.repositories_path
     before = path.read_bytes()
@@ -156,22 +137,13 @@ def _load_editable(path: Path) -> tuple[Any, CommentedSeq | list[Any]]:
     return document, items
 
 
-def _write_validated(
-    loaded: LoadedConfig,
-    path: Path,
-    document: CommentedMap | dict[str, Any],
-    before: bytes,
-) -> None:
+def _write_validated(loaded: LoadedConfig, path: Path, document: CommentedMap | dict[str, Any], before: bytes) -> None:
     temporary = path.with_name(path.name + ".part")
     try:
         _dump(path, temporary, document)
         if path.read_bytes() != before:
             raise ConfigError(f"{path} changed while it was being edited.")
-        validate_repository_file(
-            temporary,
-            loaded.config.defaults.profile,
-            loaded.profiles,
-        )
+        validate_repository_file(temporary, loaded.config.defaults.profile, loaded.profiles)
         if path.read_bytes() != before:
             raise ConfigError(f"{path} changed while it was being edited.")
         os.replace(temporary, path)
@@ -214,11 +186,7 @@ def _reject_duplicate(owners: CommentedSeq | list[Any], repo: str) -> None:
     raise ConfigError(f"{repo} is already configured.")
 
 
-def _find(
-    owners: CommentedSeq | list[Any],
-    owner: str,
-    name: str,
-) -> tuple[CommentedMap | dict[str, Any], int]:
+def _find(owners: CommentedSeq | list[Any], owner: str, name: str) -> tuple[CommentedMap | dict[str, Any], int]:
     wanted = repository_key(f"{owner}/{name}")
     for block in owners:
         if not isinstance(block, dict):
@@ -235,10 +203,7 @@ def _find(
     raise NotFound(f"{owner}/{name} is not configured.")
 
 
-def _find_owner(
-    owners: CommentedSeq | list[Any],
-    owner: str,
-) -> CommentedMap | dict[str, Any] | None:
+def _find_owner(owners: CommentedSeq | list[Any], owner: str) -> CommentedMap | dict[str, Any] | None:
     for block in owners:
         if not isinstance(block, dict):
             continue
@@ -266,13 +231,7 @@ def _repository_list(block: CommentedMap | dict[str, Any]) -> CommentedSeq | lis
     return listed
 
 
-def _entry(
-    name: str,
-    block: CommentedMap | dict[str, Any],
-    group: str | None,
-    profile: str | None,
-    tags: list[str] | None,
-) -> str | CommentedMap:
+def _entry(name: str, block: CommentedMap | dict[str, Any], group: str | None, profile: str | None, tags: list[str] | None) -> str | CommentedMap:
     mapping = CommentedMap()
     mapping["name"] = name
     if group is not None and group != block.get("group"):
@@ -304,10 +263,7 @@ def _as_mapping(item: object, name: str) -> CommentedMap | dict[str, Any]:
     raise ConfigError("A repository entry must be a name or an object.")
 
 
-def _with_fields(
-    mapping: CommentedMap | dict[str, Any],
-    fields: dict[str, Any],
-) -> CommentedMap | dict[str, Any]:
+def _with_fields(mapping: CommentedMap | dict[str, Any], fields: dict[str, Any]) -> CommentedMap | dict[str, Any]:
     for key, value in fields.items():
         if value is None:
             mapping.pop(key, None)

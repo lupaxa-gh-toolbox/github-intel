@@ -17,11 +17,7 @@ from pydantic import ValidationError
 from ruamel.yaml import YAML
 from ruamel.yaml.constructor import DuplicateKeyError
 
-from lupaxa.github_intel.config.models import (
-    AppConfig,
-    ProfileSpec,
-    RepositorySpec,
-)
+from lupaxa.github_intel.config.models import AppConfig, ProfileSpec, RepositorySpec
 from lupaxa.github_intel.config.paths import default_config_file
 from lupaxa.github_intel.constants import UNGROUPED
 from lupaxa.github_intel.errors import ConfigError
@@ -73,21 +69,10 @@ def load_config(path: Path | None = None) -> LoadedConfig:
     profiles = _load_profiles(profiles_path)
     repositories = _load_repositories(repositories_path, config.defaults.profile)
     _require_known_profiles(profiles, repositories, config.defaults.profile)
-    return LoadedConfig(
-        path=config_path,
-        config=config,
-        profiles=profiles,
-        repositories=repositories,
-        profiles_path=profiles_path,
-        repositories_path=repositories_path,
-    )
+    return LoadedConfig(path=config_path, config=config, profiles=profiles, repositories=repositories, profiles_path=profiles_path, repositories_path=repositories_path)
 
 
-def validate_repository_file(
-    path: Path,
-    default_profile: str,
-    profiles: dict[str, ProfileSpec],
-) -> tuple[RepositorySpec, ...]:
+def validate_repository_file(path: Path, default_profile: str, profiles: dict[str, ProfileSpec]) -> tuple[RepositorySpec, ...]:
     """
     Validate a repository file against the already loaded profiles.
 
@@ -193,11 +178,7 @@ def _as_mapping(loaded: object, path: Path) -> dict[str, Any]:
     return cast("dict[str, Any]", loaded)
 
 
-def _parse_model(
-    model: type[ModelT],
-    document: dict[str, Any],
-    label: str,
-) -> ModelT:
+def _parse_model(model: type[ModelT], document: dict[str, Any], label: str) -> ModelT:
     try:
         return model.model_validate(document)
     except ValidationError as exc:
@@ -220,9 +201,7 @@ def _apply_environment(config: AppConfig) -> AppConfig:
     api_url = os.environ.get("GITHUB_INTEL_API_URL")
     if api_url is not None and api_url.strip() != "":
         try:
-            updates["github"] = type(config.github).model_validate(
-                {"api_url": api_url.strip()},
-            )
+            updates["github"] = type(config.github).model_validate({"api_url": api_url.strip()})
         except ValidationError as exc:
             raise ConfigError(_validation_message("GITHUB_INTEL_API_URL", exc)) from exc
     level = os.environ.get("GITHUB_INTEL_LOG_LEVEL")
@@ -230,9 +209,7 @@ def _apply_environment(config: AppConfig) -> AppConfig:
         try:
             updates["logging"] = type(config.logging).model_validate({"level": level})
         except ValidationError as exc:
-            raise ConfigError(
-                _validation_message("GITHUB_INTEL_LOG_LEVEL", exc),
-            ) from exc
+            raise ConfigError(_validation_message("GITHUB_INTEL_LOG_LEVEL", exc)) from exc
     if not updates:
         return config
     return config.model_copy(update=updates)
@@ -269,9 +246,7 @@ _REPO_KEYS = {"name", "group", "profile", "tags", "enabled", "checks"}
 def _load_repositories(path: Path, default_profile: str) -> tuple[RepositorySpec, ...]:
     document = _read_document(path)
     if "repositories" in document:
-        raise ConfigError(
-            f"{path} lists owners under organisations, each with its repositories.",
-        )
+        raise ConfigError(f"{path} lists owners under organisations, each with its repositories.")
     raw = document.get("organisations", [])
     if not isinstance(raw, list):
         raise ConfigError(f"{path} organisations must be a list.")
@@ -282,21 +257,13 @@ def _load_repositories(path: Path, default_profile: str) -> tuple[RepositorySpec
         for spec in _one_organisation(item, path, index, default_profile, owners):
             key = repository_key(spec.repo)
             if key in seen:
-                raise ConfigError(
-                    f"Duplicate repository {spec.repo} (already listed as {seen[key]})."
-                )
+                raise ConfigError(f"Duplicate repository {spec.repo} (already listed as {seen[key]}).")
             seen[key] = spec.repo
             repositories.append(spec)
     return tuple(repositories)
 
 
-def _one_organisation(
-    item: object,
-    path: Path,
-    index: int,
-    default_profile: str,
-    owners: set[str],
-) -> list[RepositorySpec]:
+def _one_organisation(item: object, path: Path, index: int, default_profile: str, owners: set[str]) -> list[RepositorySpec]:
     label = f"{path} organisations[{index}]"
     if not isinstance(item, dict):
         raise ConfigError(f"{label} must be an object.")
@@ -321,38 +288,14 @@ def _one_organisation(
         profile = _optional_text(item.get("profile"), f"{label} profile")
     specs: list[RepositorySpec] = []
     for repo_index, entry in enumerate(listed):
-        specs.append(
-            _named_repository(
-                entry,
-                path,
-                index,
-                repo_index,
-                owner,
-                group,
-                profile,
-                default_profile,
-            ),
-        )
+        specs.append(_named_repository(entry, path, index, repo_index, owner, group, profile, default_profile))
     return specs
 
 
-def _named_repository(
-    item: object,
-    path: Path,
-    org_index: int,
-    index: int,
-    owner: str,
-    org_group: str | None,
-    org_profile: str | None,
-    default_profile: str,
-) -> RepositorySpec:
+def _named_repository(item: object, path: Path, org_index: int, index: int, owner: str, org_group: str | None, org_profile: str | None, default_profile: str) -> RepositorySpec:
     label = f"{path} organisations[{org_index}].repositories[{index}]"
     if isinstance(item, str):
-        return RepositorySpec(
-            repo=_canonical(owner, item, label),
-            group=org_group or UNGROUPED,
-            profile=org_profile or default_profile,
-        )
+        return RepositorySpec(repo=_canonical(owner, item, label), group=org_group or UNGROUPED, profile=org_profile or default_profile)
     if not isinstance(item, dict):
         raise ConfigError(f"{label} must be a repository name or an object.")
     unknown = sorted(set(item) - _REPO_KEYS)
@@ -397,15 +340,9 @@ def _chosen_text(item: dict[str, Any], key: str, inherited: str | None) -> str |
     return _optional_text(item[key], key)
 
 
-def _require_known_profiles(
-    profiles: dict[str, ProfileSpec],
-    repositories: tuple[RepositorySpec, ...],
-    default_profile: str,
-) -> None:
+def _require_known_profiles(profiles: dict[str, ProfileSpec], repositories: tuple[RepositorySpec, ...], default_profile: str) -> None:
     if default_profile not in profiles:
-        raise ConfigError(
-            f"defaults.profile references unknown profile {default_profile}.",
-        )
+        raise ConfigError(f"defaults.profile references unknown profile {default_profile}.")
     for repository in repositories:
         name = repository.profile or default_profile
         if name not in profiles:

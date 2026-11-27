@@ -15,23 +15,11 @@ import time
 import httpx
 
 from lupaxa.github_intel.config.defaults import write_default_files
-from lupaxa.github_intel.config.editor import (
-    add_repository,
-    remove_repository,
-    set_repository_fields,
-)
+from lupaxa.github_intel.config.editor import add_repository, remove_repository, set_repository_fields
 from lupaxa.github_intel.config.loader import LoadedConfig, load_config
 from lupaxa.github_intel.config.models import RepositorySpec
-from lupaxa.github_intel.config.paths import (
-    config_directory,
-    data_directory,
-    default_config_file,
-)
-from lupaxa.github_intel.config.profiles import (
-    ResolvedProfile,
-    check_defaults,
-    resolve_profile,
-)
+from lupaxa.github_intel.config.paths import config_directory, data_directory, default_config_file
+from lupaxa.github_intel.config.profiles import ResolvedProfile, check_defaults, resolve_profile
 from lupaxa.github_intel.errors import AuthError, ConfigError, NotFound, SyncTooSoon
 from lupaxa.github_intel.github.auth import github_cli_token
 from lupaxa.github_intel.github.client import GitHubClient
@@ -48,13 +36,7 @@ TokenProvider = Callable[[], str | None]
 class Service:
     """Load configuration, edit it, read the cache, and synchronise."""
 
-    def __init__(
-        self,
-        config_path: Path | None = None,
-        data_dir: Path | None = None,
-        token_provider: TokenProvider = github_cli_token,
-        transport: httpx.AsyncBaseTransport | None = None,
-    ) -> None:
+    def __init__(self, config_path: Path | None = None, data_dir: Path | None = None, token_provider: TokenProvider = github_cli_token, transport: httpx.AsyncBaseTransport | None = None) -> None:
         """
         Create a service.
 
@@ -100,14 +82,7 @@ class Service:
             return current
         return write_default_files(directory)
 
-    async def views(
-        self,
-        *,
-        group: str | None = None,
-        profile: str | None = None,
-        tag: str | None = None,
-        status: str | None = None,
-    ) -> list[RepositoryView]:
+    async def views(self, *, group: str | None = None, profile: str | None = None, tag: str | None = None, status: str | None = None) -> list[RepositoryView]:
         """
         List repositories from configuration and the cache.
 
@@ -126,12 +101,7 @@ class Service:
         database = self._database()
         try:
             rows = []
-            for repository in select_repositories(
-                loaded,
-                group=group,
-                profile=profile,
-                tag=tag,
-            ):
+            for repository in select_repositories(loaded, group=group, profile=profile, tag=tag):
                 view = await self._view(loaded, database, repository)
                 if status is None or status in view.statuses:
                     rows.append(view)
@@ -139,10 +109,7 @@ class Service:
         finally:
             await database.close()
 
-    async def show(
-        self,
-        repo: str,
-    ) -> tuple[RepositoryView, ResolvedProfile, list[Document]]:
+    async def show(self, repo: str) -> tuple[RepositoryView, ResolvedProfile, list[Document]]:
         """
         Return one repository, its resolved profile, and cached documents.
 
@@ -165,12 +132,7 @@ class Service:
             documents = await database.documents_for(repository.repo)
         finally:
             await database.close()
-        resolved = resolve_profile(
-            loaded.profiles,
-            repository.profile or loaded.config.defaults.profile,
-            repository.checks,
-            **check_defaults(loaded.config.defaults),
-        )
+        resolved = resolve_profile(loaded.profiles, repository.profile or loaded.config.defaults.profile, repository.checks, **check_defaults(loaded.config.defaults))
         return view, resolved, documents
 
     async def sync(
@@ -209,10 +171,7 @@ class Service:
         matched = select_repositories(loaded, group=group, profile=profile, repo=repo)
         selected = tuple(item for item in matched if item.enabled)
         token = self.token_provider()
-        configure_logging(
-            self.log_level or loaded.config.logging.level,
-            [token] if token else [],
-        )
+        configure_logging(self.log_level or loaded.config.logging.level, [token] if token else [])
         await self.assert_sync_allowed(force=force)
         database = self._database()
         client = GitHubClient(
@@ -225,14 +184,7 @@ class Service:
         )
         started = time.time()
         try:
-            report = await synchronise(
-                loaded,
-                database,
-                client,
-                force=force,
-                selected=selected,
-                on_progress=on_progress,
-            )
+            report = await synchronise(loaded, database, client, force=force, selected=selected, on_progress=on_progress)
         finally:
             await client.aclose()
         report.skipped = len(matched) - len(selected)
@@ -279,14 +231,7 @@ class Service:
 
         loaded = self.load()
         token = self.token_provider()
-        client = GitHubClient(
-            api_url=loaded.config.github.api_url,
-            token=token,
-            timeout=loaded.config.sync.timeout,
-            retries=0,
-            concurrency=1,
-            transport=self.transport,
-        )
+        client = GitHubClient(api_url=loaded.config.github.api_url, token=token, timeout=loaded.config.sync.timeout, retries=0, concurrency=1, transport=self.transport)
         try:
             result = await client.get(f"/repos/{repo}")
         finally:
@@ -296,13 +241,7 @@ class Service:
         if result.error:
             raise ConfigError(result.error)
 
-    def add(
-        self,
-        repo: str,
-        group: str | None,
-        profile: str | None,
-        tags: list[str],
-    ) -> None:
+    def add(self, repo: str, group: str | None, profile: str | None, tags: list[str]) -> None:
         """
         Add a repository to the configuration file.
 
@@ -354,12 +293,7 @@ class Service:
         """
 
         database = self._database().path
-        names = (
-            database,
-            Path(f"{database}-wal"),
-            Path(f"{database}-shm"),
-            Path(f"{database}-journal"),
-        )
+        names = (database, Path(f"{database}-wal"), Path(f"{database}-shm"), Path(f"{database}-journal"))
         removed: list[Path] = []
         for path in names:
             if path.is_file():
@@ -423,21 +357,12 @@ class Service:
             raise ConfigError("No configuration file exists.")
         return current
 
-    async def _view(
-        self,
-        loaded: LoadedConfig,
-        database: Database,
-        repository: RepositorySpec,
-    ) -> RepositoryView:
+    async def _view(self, loaded: LoadedConfig, database: Database, repository: RepositorySpec) -> RepositoryView:
         documents = await database.documents_for(repository.repo)
         checks = await database.checks_for(repository.repo)
         return build_view(loaded, repository, documents, checks)
 
-    def _with_concurrency(
-        self,
-        loaded: LoadedConfig,
-        concurrency: int | None,
-    ) -> LoadedConfig:
+    def _with_concurrency(self, loaded: LoadedConfig, concurrency: int | None) -> LoadedConfig:
         if concurrency is None:
             return loaded
         sync = loaded.config.sync.model_copy(update={"concurrency": concurrency})
@@ -454,12 +379,7 @@ async def _refuse_if_too_soon(database: Database, interval: int) -> None:
     elapsed = time.time() - started
     if elapsed >= interval:
         return
-    raise SyncTooSoon(
-        "Synchronisation is too soon. "
-        f"The last sync started {_span(elapsed)} ago.\n"
-        f"Wait {_span(interval - elapsed)}, or pass --force. "
-        f"sync.interval is {_span(interval)}.",
-    )
+    raise SyncTooSoon(f"Synchronisation is too soon. The last sync started {_span(elapsed)} ago.\nWait {_span(interval - elapsed)}, or pass --force. sync.interval is {_span(interval)}.")
 
 
 def _span(seconds: float) -> str:

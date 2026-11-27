@@ -24,16 +24,7 @@ from lupaxa.github_intel.config.models import RepositorySpec
 from lupaxa.github_intel.config.profiles import check_defaults, resolve_profile
 from lupaxa.github_intel.github.client import FetchResult, GitHubClient
 from lupaxa.github_intel.storage.database import Database, Document, StoredCheck
-from lupaxa.github_intel.sync.summary import (
-    ahead_count,
-    codeql_reading,
-    collection_count,
-    dependabot_reading,
-    issue_count,
-    latest_published,
-    latest_tag,
-    workflow_definitions,
-)
+from lupaxa.github_intel.sync.summary import ahead_count, codeql_reading, collection_count, dependabot_reading, issue_count, latest_published, latest_tag, workflow_definitions
 
 __all__ = [
     "SyncReport",
@@ -64,13 +55,7 @@ class SyncReport:
 
 
 async def synchronise(
-    loaded: LoadedConfig,
-    database: Database,
-    client: GitHubClient,
-    *,
-    force: bool,
-    selected: tuple[RepositorySpec, ...],
-    on_progress: Callable[[SyncReport], None] | None = None,
+    loaded: LoadedConfig, database: Database, client: GitHubClient, *, force: bool, selected: tuple[RepositorySpec, ...], on_progress: Callable[[SyncReport], None] | None = None
 ) -> SyncReport:
     """
     Refresh stale categories for the selected repositories.
@@ -110,15 +95,7 @@ async def synchronise(
                 repository = pending.pop(0)
                 report.latest = repository.repo
             _notify(report)
-            await _sync_one(
-                loaded,
-                database,
-                client,
-                repository,
-                force,
-                report,
-                lock,
-            )
+            await _sync_one(loaded, database, client, repository, force, report, lock)
 
     width = min(client.concurrency, len(ordered))
     tasks = [asyncio.create_task(worker()) for _ in range(width)]
@@ -136,25 +113,9 @@ async def synchronise(
     return report
 
 
-async def _sync_one(
-    loaded: LoadedConfig,
-    database: Database,
-    client: GitHubClient,
-    repository: RepositorySpec,
-    force: bool,
-    report: SyncReport,
-    lock: asyncio.Lock,
-) -> None:
+async def _sync_one(loaded: LoadedConfig, database: Database, client: GitHubClient, repository: RepositorySpec, force: bool, report: SyncReport, lock: asyncio.Lock) -> None:
     try:
-        checks = await _refresh(
-            loaded,
-            database,
-            client,
-            repository,
-            force,
-            report,
-            lock,
-        )
+        checks = await _refresh(loaded, database, client, repository, force, report, lock)
         await _store_checks(database, repository.repo, checks, report, lock)
     except asyncio.CancelledError:
         raise
@@ -165,54 +126,18 @@ async def _sync_one(
         _notify(report)
 
 
-async def _refresh(
-    loaded: LoadedConfig,
-    database: Database,
-    client: GitHubClient,
-    repository: RepositorySpec,
-    force: bool,
-    report: SyncReport,
-    lock: asyncio.Lock,
-) -> list[CheckResult]:
-    resolved = resolve_profile(
-        loaded.profiles,
-        repository.profile or loaded.config.defaults.profile,
-        repository.checks,
-        **check_defaults(loaded.config.defaults),
-    )
-    metadata = await _category(
-        database,
-        client,
-        repository.repo,
-        "metadata",
-        f"/repos/{repository.repo}",
-        loaded.config.sync.cache.metadata_ttl,
-        force,
-        loaded.config.sync.cache.enabled,
-        report,
-        lock,
-    )
+async def _refresh(loaded: LoadedConfig, database: Database, client: GitHubClient, repository: RepositorySpec, force: bool, report: SyncReport, lock: asyncio.Lock) -> list[CheckResult]:
+    resolved = resolve_profile(loaded.profiles, repository.profile or loaded.config.defaults.profile, repository.checks, **check_defaults(loaded.config.defaults))
+    metadata = await _category(database, client, repository.repo, "metadata", f"/repos/{repository.repo}", loaded.config.sync.cache.metadata_ttl, force, loaded.config.sync.cache.enabled, report, lock)
     meta = _mapping(metadata)
     checks: list[CheckResult] = []
     if resolved.enabled["releases"]:
-        checks.append(
-            await _releases(
-                loaded, database, client, repository, meta, force, report, lock
-            ),
-        )
+        checks.append(await _releases(loaded, database, client, repository, meta, force, report, lock))
     workflow_states: list[dict[str, str]] | None = None
     workflow_headline = "No workflows"
     if resolved.enabled["workflows"]:
-        workflow_states = await _workflow_inventory(
-            client,
-            repository.repo,
-            report,
-            lock,
-        )
-        result = evaluate_workflows(
-            workflow_states,
-            None if workflow_states is not None else "Could not list workflows.",
-        )
+        workflow_states = await _workflow_inventory(client, repository.repo, report, lock)
+        result = evaluate_workflows(workflow_states, None if workflow_states is not None else "Could not list workflows.")
         checks.append(result)
         workflow_headline = result.status
     await _summary(
@@ -235,64 +160,24 @@ async def _refresh(
 
 
 async def _releases(
-    loaded: LoadedConfig,
-    database: Database,
-    client: GitHubClient,
-    repository: RepositorySpec,
-    meta: dict[str, Any],
-    force: bool,
-    report: SyncReport,
-    lock: asyncio.Lock,
+    loaded: LoadedConfig, database: Database, client: GitHubClient, repository: RepositorySpec, meta: dict[str, Any], force: bool, report: SyncReport, lock: asyncio.Lock
 ) -> CheckResult:
     repo = repository.repo
     ttl = loaded.config.sync.cache.releases_ttl
     enabled = loaded.config.sync.cache.enabled
-    releases = await _category(
-        database,
-        client,
-        repo,
-        "releases",
-        f"/repos/{repo}/releases",
-        ttl,
-        force,
-        enabled,
-        report,
-        lock,
-        params={"per_page": "20"},
-    )
+    releases = await _category(database, client, repo, "releases", f"/repos/{repo}/releases", ttl, force, enabled, report, lock, params={"per_page": "20"})
     branch = str(meta.get("default_branch") or "HEAD")
-    published = [
-        item
-        for item in _list(releases)
-        if isinstance(
-            item,
-            dict,
-        )
-        and not item.get("draft")
-    ]
+    published = [item for item in _list(releases) if isinstance(item, dict) and not item.get("draft")]
     tag = str(published[0].get("tag_name")) if published else ""
     compare: Document | None = None
     if tag:
         quoted = quote(tag, safe="")
-        compare = await _category(
-            database,
-            client,
-            repo,
-            f"compare:{tag}",
-            f"/repos/{repo}/compare/{quoted}...{quote(branch, safe='')}",
-            ttl,
-            force,
-            enabled,
-            report,
-            lock,
-        )
+        compare = await _category(database, client, repo, f"compare:{tag}", f"/repos/{repo}/compare/{quoted}...{quote(branch, safe='')}", ttl, force, enabled, report, lock)
     return evaluate_releases(
         _list(releases) if releases and releases.error is None else None,
         compare_status=_compare_status(compare),
         ahead_by=_ahead_by(compare),
-        compare_error=None
-        if compare is None or compare.error is None
-        else compare.error,
+        compare_error=None if compare is None or compare.error is None else compare.error,
         fetch_error=None if releases is None else releases.error,
     )
 
@@ -315,12 +200,7 @@ async def _summary(
 ) -> None:
     repo = repository.repo
     current = await database.get(repo, "summary")
-    fresh = _fresh(
-        current,
-        loaded.config.sync.cache.issues_ttl,
-        force,
-        loaded.config.sync.cache.enabled,
-    )
+    fresh = _fresh(current, loaded.config.sync.cache.issues_ttl, force, loaded.config.sync.cache.enabled)
     if fresh:
         async with lock:
             report.cache_hits += 1
@@ -331,80 +211,28 @@ async def _summary(
         return
     pulls = None
     if fetch_pulls:
-        pulls = await _counted(
-            client,
-            report,
-            lock,
-            f"/repos/{repo}/pulls",
-            {"state": "open", "per_page": "1"},
-        )
+        pulls = await _counted(client, report, lock, f"/repos/{repo}/pulls", {"state": "open", "per_page": "1"})
     alerts = None
     if fetch_quality:
-        alerts = await _counted(
-            client,
-            report,
-            lock,
-            f"/repos/{repo}/code-scanning/alerts",
-            {"tool_name": "CodeQL", "state": "open", "per_page": "1"},
-        )
-    dependencies = await _counted(
-        client,
-        report,
-        lock,
-        f"/repos/{repo}/dependabot/alerts",
-        {"state": "open", "per_page": "1"},
-    )
-    open_pulls = (
-        None
-        if pulls is None
-        else collection_count(
-            body=pulls.body,
-            link=pulls.link,
-            failed=pulls.error is not None,
-        )
-    )
+        alerts = await _counted(client, report, lock, f"/repos/{repo}/code-scanning/alerts", {"tool_name": "CodeQL", "state": "open", "per_page": "1"})
+    dependencies = await _counted(client, report, lock, f"/repos/{repo}/dependabot/alerts", {"state": "open", "per_page": "1"})
+    open_pulls = None if pulls is None else collection_count(body=pulls.body, link=pulls.link, failed=pulls.error is not None)
     if alerts is None:
         codeql, codeql_reason = None, ""
     else:
-        codeql, codeql_reason = codeql_reading(
-            status=alerts.status,
-            error=alerts.error,
-            body=alerts.body,
-            link=alerts.link,
-        )
-    dependency_count, dependency_reason = dependabot_reading(
-        status=dependencies.status,
-        error=dependencies.error,
-        body=dependencies.body,
-        link=dependencies.link,
-    )
-    release_body = await _release_body(
-        database,
-        client,
-        repo,
-        report,
-        lock,
-    )
+        codeql, codeql_reason = codeql_reading(status=alerts.status, error=alerts.error, body=alerts.body, link=alerts.link)
+    dependency_count, dependency_reason = dependabot_reading(status=dependencies.status, error=dependencies.error, body=dependencies.body, link=dependencies.link)
+    release_body = await _release_body(database, client, repo, report, lock)
     version = latest_tag(release_body)
     branch = str(meta.get("default_branch") or "HEAD")
-    ahead = await _ahead(
-        database,
-        client,
-        repo,
-        version,
-        branch,
-        report,
-        lock,
-    )
+    ahead = await _ahead(database, client, repo, version, branch, report, lock)
     await _save_summary(
         database,
         repo,
         {
             "version": version,
             "open_pulls": open_pulls,
-            "open_issues": (
-                issue_count(meta.get("open_issues_count")) if count_issues else None
-            ),
+            "open_issues": (issue_count(meta.get("open_issues_count")) if count_issues else None),
             "codeql": codeql if fetch_quality else None,
             "codeql_reason": codeql_reason if fetch_quality else "",
             "release_date": latest_published(release_body),
@@ -417,13 +245,7 @@ async def _summary(
     )
 
 
-async def _counted(
-    client: GitHubClient,
-    report: SyncReport,
-    lock: asyncio.Lock,
-    path: str,
-    params: dict[str, str],
-) -> FetchResult:
+async def _counted(client: GitHubClient, report: SyncReport, lock: asyncio.Lock, path: str, params: dict[str, str]) -> FetchResult:
     result = await client.get(path, params=params)
     async with lock:
         report.requests += 1
@@ -434,37 +256,17 @@ async def _counted(
     return result
 
 
-async def _release_body(
-    database: Database,
-    client: GitHubClient,
-    repo: str,
-    report: SyncReport,
-    lock: asyncio.Lock,
-) -> object:
+async def _release_body(database: Database, client: GitHubClient, repo: str, report: SyncReport, lock: asyncio.Lock) -> object:
     releases = await database.get(repo, "releases")
     if releases is not None and releases.error is None:
         return releases.json_body()
-    fetched = await _counted(
-        client,
-        report,
-        lock,
-        f"/repos/{repo}/releases",
-        {"per_page": "20"},
-    )
+    fetched = await _counted(client, report, lock, f"/repos/{repo}/releases", {"per_page": "20"})
     if fetched.error is not None:
         return []
     return fetched.body
 
 
-async def _ahead(
-    database: Database,
-    client: GitHubClient,
-    repo: str,
-    tag: str,
-    branch: str,
-    report: SyncReport,
-    lock: asyncio.Lock,
-) -> int | None:
+async def _ahead(database: Database, client: GitHubClient, repo: str, tag: str, branch: str, report: SyncReport, lock: asyncio.Lock) -> int | None:
     if not tag:
         return None
     compare = await database.get(repo, f"compare:{tag}")
@@ -472,37 +274,17 @@ async def _ahead(
         return ahead_count(compare.json_body())
     quoted = quote(tag, safe="")
     head = quote(branch, safe="")
-    fetched = await _counted(
-        client,
-        report,
-        lock,
-        f"/repos/{repo}/compare/{quoted}...{head}",
-        {},
-    )
+    fetched = await _counted(client, report, lock, f"/repos/{repo}/compare/{quoted}...{head}", {})
     if fetched.error is not None:
         return None
     return ahead_count(fetched.body)
 
 
-async def _workflow_inventory(
-    client: GitHubClient,
-    repo: str,
-    report: SyncReport,
-    lock: asyncio.Lock,
-) -> list[dict[str, str]] | None:
-    fetched = await _counted(
-        client,
-        report,
-        lock,
-        f"/repos/{repo}/actions/workflows",
-        {"per_page": "100"},
-    )
+async def _workflow_inventory(client: GitHubClient, repo: str, report: SyncReport, lock: asyncio.Lock) -> list[dict[str, str]] | None:
+    fetched = await _counted(client, report, lock, f"/repos/{repo}/actions/workflows", {"per_page": "100"})
     if fetched.error is not None:
         return None
-    return [
-        {"name": name, "status": state}
-        for name, state in workflow_definitions(_page_items(fetched.body, "workflows"))
-    ]
+    return [{"name": name, "status": state} for name, state in workflow_definitions(_page_items(fetched.body, "workflows"))]
 
 
 def _page_items(body: object, key: str) -> list[object]:
@@ -530,19 +312,8 @@ def _empty_summary() -> dict[str, object]:
     }
 
 
-async def _save_summary(
-    database: Database,
-    repo: str,
-    body: dict[str, object],
-) -> None:
-    await database.save(
-        repo,
-        "summary",
-        body=body,
-        etag=None,
-        error=None,
-        keep_body=False,
-    )
+async def _save_summary(database: Database, repo: str, body: dict[str, object]) -> None:
+    await database.save(repo, "summary", body=body, etag=None, error=None, keep_body=False)
 
 
 async def _category(
@@ -564,11 +335,7 @@ async def _category(
             report.cache_hits += 1
         _notify(report)
         return current
-    result = await client.get(
-        path,
-        etag=None if current is None else current.etag,
-        params=params,
-    )
+    result = await client.get(path, etag=None if current is None else current.etag, params=params)
     async with lock:
         report.requests += 1
         report.rate_pauses = client.rate_pauses
@@ -581,54 +348,19 @@ async def _category(
     return await database.get(repo, category)
 
 
-async def _store_fetch(
-    database: Database,
-    repo: str,
-    category: str,
-    current: Document | None,
-    result: FetchResult,
-) -> None:
+async def _store_fetch(database: Database, repo: str, category: str, current: Document | None, result: FetchResult) -> None:
     if result.not_modified and current is not None:
-        await database.save(
-            repo,
-            category,
-            etag=result.etag,
-            error=None,
-            keep_body=True,
-        )
+        await database.save(repo, category, etag=result.etag, error=None, keep_body=True)
         return
     if result.error:
-        await database.save(
-            repo,
-            category,
-            body=None if current is None else current.json_body(),
-            etag=result.etag,
-            error=result.error,
-            keep_body=False,
-        )
+        await database.save(repo, category, body=None if current is None else current.json_body(), etag=result.etag, error=result.error, keep_body=False)
         return
-    await database.save(
-        repo,
-        category,
-        body=result.body,
-        etag=result.etag,
-        error=None,
-        keep_body=False,
-    )
+    await database.save(repo, category, body=result.body, etag=result.etag, error=None, keep_body=False)
 
 
-async def _store_checks(
-    database: Database,
-    repo: str,
-    checks: list[CheckResult],
-    report: SyncReport,
-    lock: asyncio.Lock,
-) -> None:
+async def _store_checks(database: Database, repo: str, checks: list[CheckResult], report: SyncReport, lock: asyncio.Lock) -> None:
     moment = time.time()
-    rows = [
-        StoredCheck(repo, item.name, item.status, item.summary, item.failure, moment)
-        for item in checks
-    ]
+    rows = [StoredCheck(repo, item.name, item.status, item.summary, item.failure, moment) for item in checks]
     await database.save_checks(repo, rows)
     async with lock:
         report.successful += 1

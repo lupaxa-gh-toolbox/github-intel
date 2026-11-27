@@ -12,14 +12,7 @@ from lupaxa.github_intel.views import RepositoryView, field_text
 __all__ = ["render_report"]
 
 
-def render_report(
-    views: list[RepositoryView],
-    report_format: str,
-    *,
-    date_format: str = DEFAULT_DATE_FORMAT,
-    fields: tuple[str, ...],
-    detail: bool = False,
-) -> str:
+def render_report(views: list[RepositoryView], report_format: str, *, date_format: str = DEFAULT_DATE_FORMAT, fields: tuple[str, ...], detail: bool = False) -> str:
     """
     Render repository rows.
 
@@ -49,13 +42,7 @@ def render_report(
     raise ValueError(message)
 
 
-def _record(
-    view: RepositoryView,
-    date_format: str,
-    fields: tuple[str, ...],
-    *,
-    detail: bool,
-) -> dict[str, str]:
+def _record(view: RepositoryView, date_format: str, fields: tuple[str, ...], *, detail: bool) -> dict[str, str]:
     record: dict[str, str] = {}
     if detail and view.metadata_error:
         record["Metadata error"] = view.metadata_error
@@ -70,29 +57,16 @@ def _json(records: list[dict[str, str]], *, detail: bool) -> str:
     return json.dumps(records, indent=2) + "\n"
 
 
-def _csv(
-    records: list[dict[str, str]],
-    fields: tuple[str, ...],
-    *,
-    detail: bool,
-) -> str:
+def _csv(records: list[dict[str, str]], fields: tuple[str, ...], *, detail: bool) -> str:
     buffer = io.StringIO()
-    writer = csv.DictWriter(
-        buffer,
-        fieldnames=_fieldnames(records, fields, detail=detail),
-    )
+    writer = csv.DictWriter(buffer, fieldnames=_fieldnames(records, fields, detail=detail))
     writer.writeheader()
     for record in records:
         writer.writerow(record)
     return buffer.getvalue()
 
 
-def _fieldnames(
-    records: list[dict[str, str]],
-    fields: tuple[str, ...],
-    *,
-    detail: bool,
-) -> list[str]:
+def _fieldnames(records: list[dict[str, str]], fields: tuple[str, ...], *, detail: bool) -> list[str]:
     if detail and any("Metadata error" in record for record in records):
         return ["Metadata error", *fields]
     return list(fields)

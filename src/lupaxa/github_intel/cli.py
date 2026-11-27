@@ -20,29 +20,10 @@ import typer
 from lupaxa.github_intel.app import Service
 from lupaxa.github_intel.config.defaults import generate_default_files
 from lupaxa.github_intel.config.paths import config_directory
-from lupaxa.github_intel.constants import (
-    EXIT_CONFIG,
-    EXIT_SYNC,
-    PROGRAM_NAME,
-    PROGRAM_VERSION_STRING,
-)
-from lupaxa.github_intel.errors import (
-    AuthError,
-    ChecksFailed,
-    ConfigError,
-    IntelError,
-    SyncIncomplete,
-)
+from lupaxa.github_intel.constants import EXIT_CONFIG, EXIT_SYNC, PROGRAM_NAME, PROGRAM_VERSION_STRING
+from lupaxa.github_intel.errors import AuthError, ChecksFailed, ConfigError, IntelError, SyncIncomplete
 from lupaxa.github_intel.layout import Layout, resolve_layout
-from lupaxa.github_intel.present import (
-    print_detail,
-    print_profile,
-    print_repos,
-    print_sync,
-    stderr_console,
-    stdout_console,
-    syncing,
-)
+from lupaxa.github_intel.present import print_detail, print_profile, print_repos, print_sync, stderr_console, stdout_console, syncing
 from lupaxa.github_intel.reports.render import render_report
 from lupaxa.github_intel.sync.engine import SyncReport
 from lupaxa.github_intel.tui.application import run_tui
@@ -50,12 +31,7 @@ from lupaxa.github_intel.views import RepositoryView, detail_rows
 
 __all__ = ["app", "main"]
 
-app = typer.Typer(
-    name=PROGRAM_NAME,
-    invoke_without_command=True,
-    pretty_exceptions_enable=False,
-    no_args_is_help=False,
-)
+app = typer.Typer(name=PROGRAM_NAME, invoke_without_command=True, pretty_exceptions_enable=False, no_args_is_help=False)
 repo_app = typer.Typer(help="Manage the configured repository list.")
 profile_app = typer.Typer(help="Inspect monitoring profiles.")
 config_app = typer.Typer(help="Show, validate, and create configuration.")
@@ -81,24 +57,10 @@ def _version(value: bool) -> None:
 @app.callback(invoke_without_command=True)
 def root(
     ctx: typer.Context,
-    config: Path | None = typer.Option(
-        None,
-        "--config",
-        help="Main configuration file.",
-    ),
-    verbose: bool = typer.Option(
-        False,
-        "--verbose",
-        help="Write debug logs to stderr.",
-    ),
+    config: Path | None = typer.Option(None, "--config", help="Main configuration file."),
+    verbose: bool = typer.Option(False, "--verbose", help="Write debug logs to stderr."),
     debug: bool = typer.Option(False, "--debug", help="Write debug logs to stderr."),
-    version: bool = typer.Option(
-        False,
-        "--version",
-        callback=_version,
-        is_eager=True,
-        help="Show the version and exit.",
-    ),
+    version: bool = typer.Option(False, "--version", callback=_version, is_eager=True, help="Show the version and exit."),
 ) -> None:
     """Monitor an explicit collection of GitHub repositories."""
 
@@ -128,9 +90,7 @@ def repo_list(
     """List configured repositories."""
 
     del offline
-    views = _run(
-        ctx.obj.service.views(group=group, profile=profile, tag=tag, status=status),
-    )
+    views = _run(ctx.obj.service.views(group=group, profile=profile, tag=tag, status=status))
     views = _sort(views, sort)
     layout, date_format = _layout(ctx, views, view)
     _emit_views(views, output_format, date_format, layout)
@@ -150,17 +110,7 @@ def list_alias(
 ) -> None:
     """List configured repositories."""
 
-    repo_list(
-        ctx,
-        group,
-        profile,
-        tag,
-        status,
-        sort,
-        output_format,
-        offline,
-        view,
-    )
+    repo_list(ctx, group, profile, tag, status, sort, output_format, offline, view)
 
 
 @repo_app.command("add")
@@ -170,11 +120,7 @@ def repo_add(
     group: str | None = typer.Option(None, "--group"),
     profile: str | None = typer.Option(None, "--profile"),
     tag: list[str] | None = typer.Option(None, "--tag"),
-    validate: bool = typer.Option(
-        False,
-        "--validate",
-        help="Ask GitHub whether the repository is visible.",
-    ),
+    validate: bool = typer.Option(False, "--validate", help="Ask GitHub whether the repository is visible."),
 ) -> None:
     """Add a repository. This does not call GitHub unless --validate is set."""
 
@@ -209,22 +155,14 @@ def repo_disable(ctx: typer.Context, repo: str = typer.Argument(...)) -> None:
 
 
 @repo_app.command("set-profile")
-def repo_set_profile(
-    ctx: typer.Context,
-    repo: str = typer.Argument(...),
-    profile: str = typer.Argument(...),
-) -> None:
+def repo_set_profile(ctx: typer.Context, repo: str = typer.Argument(...), profile: str = typer.Argument(...)) -> None:
     """Assign a monitoring profile."""
 
     _call(ctx.obj.service.set_fields, repo, profile=profile)
 
 
 @repo_app.command("set-group")
-def repo_set_group(
-    ctx: typer.Context,
-    repo: str = typer.Argument(...),
-    group: str = typer.Argument(...),
-) -> None:
+def repo_set_group(ctx: typer.Context, repo: str = typer.Argument(...), group: str = typer.Argument(...)) -> None:
     """Assign a group. Groups do not change which checks run."""
 
     _call(ctx.obj.service.set_fields, repo, group=group)
@@ -245,10 +183,7 @@ def repo_show(
     shown, _resolved, _documents = _run(ctx.obj.service.show(_identifier(org, name)))
     layout, pattern = _layout(ctx, [shown], view)
     if output_format in {"json", "csv"}:
-        typer.echo(
-            _render_show(shown, output_format, pattern, layout.detail_fields),
-            nl=False,
-        )
+        typer.echo(_render_show(shown, output_format, pattern, layout.detail_fields), nl=False)
         return
     print_detail(shown, date_format=pattern, fields=layout.detail_fields)
 
@@ -263,25 +198,13 @@ def profile_list(ctx: typer.Context) -> None:
 
 
 @profile_app.command("show")
-def profile_show(
-    ctx: typer.Context,
-    name: str = typer.Argument(...),
-    resolved: bool = typer.Option(False, "--resolved"),
-) -> None:
+def profile_show(ctx: typer.Context, name: str = typer.Argument(...), resolved: bool = typer.Option(False, "--resolved")) -> None:
     """Show a profile. --resolved includes the source of each flag."""
 
     from lupaxa.github_intel.config.profiles import check_defaults, resolve_profile
 
     loaded = _call(ctx.obj.service.load)
-    print_profile(
-        resolve_profile(
-            loaded.profiles,
-            name,
-            {},
-            **check_defaults(loaded.config.defaults),
-        ),
-        show_sources=resolved,
-    )
+    print_profile(resolve_profile(loaded.profiles, name, {}, **check_defaults(loaded.config.defaults)), show_sources=resolved)
 
 
 @profile_app.command("tree")
@@ -292,14 +215,7 @@ def profile_tree(ctx: typer.Context) -> None:
 
     loaded = _call(ctx.obj.service.load)
     for name in loaded.profiles:
-        chain = " -> ".join(
-            resolve_profile(
-                loaded.profiles,
-                name,
-                {},
-                **check_defaults(loaded.config.defaults),
-            ).chain
-        )
+        chain = " -> ".join(resolve_profile(loaded.profiles, name, {}, **check_defaults(loaded.config.defaults)).chain)
         stdout_console().print(f"{name}: {chain}")
 
 
@@ -311,24 +227,12 @@ def profile_validate(ctx: typer.Context) -> None:
 
     loaded = _call(ctx.obj.service.load)
     for name in loaded.profiles:
-        resolve_profile(
-            loaded.profiles,
-            name,
-            {},
-            **check_defaults(loaded.config.defaults),
-        )
+        resolve_profile(loaded.profiles, name, {}, **check_defaults(loaded.config.defaults))
     stdout_console().print(f"Validated {len(loaded.profiles)} profiles.")
 
 
 @config_app.command("init")
-def config_init(
-    ctx: typer.Context,
-    force: bool = typer.Option(
-        False,
-        "--force",
-        help="Overwrite existing files with the defaults.",
-    ),
-) -> None:
+def config_init(ctx: typer.Context, force: bool = typer.Option(False, "--force", help="Overwrite existing files with the defaults.")) -> None:
     """Write config.yml, profiles.yml, and repositories.yml filled with defaults."""
 
     paths = _default_paths(ctx.obj.service.config_path)
@@ -364,9 +268,7 @@ def config_validate(ctx: typer.Context) -> None:
     """Validate configuration files."""
 
     loaded = _call(ctx.obj.service.load)
-    stdout_console().print(
-        f"Configuration is valid ({len(loaded.repositories)} repositories).",
-    )
+    stdout_console().print(f"Configuration is valid ({len(loaded.repositories)} repositories).")
 
 
 @config_app.command("paths")
@@ -385,11 +287,7 @@ def config_paths(ctx: typer.Context) -> None:
 @app.command("sync")
 def sync_command(
     ctx: typer.Context,
-    force: bool = typer.Option(
-        False,
-        "--force",
-        help="Ignore cache freshness and sync.interval.",
-    ),
+    force: bool = typer.Option(False, "--force", help="Ignore cache freshness and sync.interval."),
     group: str | None = typer.Option(None, "--group"),
     profile: str | None = typer.Option(None, "--profile"),
     repo: str | None = typer.Option(None, "--repo"),
@@ -403,16 +301,7 @@ def sync_command(
     try:
         _run(ctx.obj.service.assert_sync_allowed(force=force))
         with syncing() as on_progress:
-            report = _run(
-                ctx.obj.service.sync(
-                    force=force,
-                    group=group,
-                    profile=profile,
-                    repo=repo,
-                    concurrency=concurrency,
-                    on_progress=on_progress,
-                )
-            )
+            report = _run(ctx.obj.service.sync(force=force, group=group, profile=profile, repo=repo, concurrency=concurrency, on_progress=on_progress))
     except KeyboardInterrupt:
         stderr_console().print("Synchronisation cancelled.")
         raise typer.Exit(code=EXIT_SYNC) from None
@@ -435,13 +324,7 @@ def report_command(
     del offline
     views = _run(ctx.obj.service.views(group=group, profile=profile))
     layout, pattern = _layout(ctx, views, view)
-    text = render_report(
-        views,
-        output_format,
-        date_format=pattern,
-        fields=layout.list_fields,
-        detail=False,
-    )
+    text = render_report(views, output_format, date_format=pattern, fields=layout.list_fields, detail=False)
     if output is None:
         sys.stdout.write(text)
         return
@@ -450,10 +333,7 @@ def report_command(
 
 @app.command("audit")
 def audit_command(
-    ctx: typer.Context,
-    output_format: str = typer.Option("table", "--format"),
-    fail_on_checks: bool = typer.Option(False, "--fail-on-checks"),
-    view: str | None = typer.Option(None, "--view"),
+    ctx: typer.Context, output_format: str = typer.Option("table", "--format"), fail_on_checks: bool = typer.Option(False, "--fail-on-checks"), view: str | None = typer.Option(None, "--view")
 ) -> None:
     """Show cached check results."""
 
@@ -461,16 +341,7 @@ def audit_command(
     failing = [item for item in views if any(check.failure for check in item.checks)]
     layout, pattern = _layout(ctx, failing, view)
     if output_format == "json":
-        typer.echo(
-            render_report(
-                failing,
-                "json",
-                date_format=pattern,
-                fields=layout.list_fields,
-                detail=False,
-            ),
-            nl=False,
-        )
+        typer.echo(render_report(failing, "json", date_format=pattern, fields=layout.list_fields, detail=False), nl=False)
     else:
         print_repos(failing, date_format=pattern, fields=layout.list_fields)
     if fail_on_checks and failing:
@@ -501,11 +372,7 @@ def cache_info(ctx: typer.Context) -> None:
 
 
 @cache_app.command("clear")
-def cache_clear(
-    ctx: typer.Context,
-    repo: str | None = typer.Option(None, "--repo"),
-    yes: bool = typer.Option(False, "--yes"),
-) -> None:
+def cache_clear(ctx: typer.Context, repo: str | None = typer.Option(None, "--repo"), yes: bool = typer.Option(False, "--yes")) -> None:
     """Delete cached data. Interactive runs ask for confirmation."""
 
     target = "all cached data" if repo is None else repo
@@ -521,10 +388,7 @@ def cache_vacuum(ctx: typer.Context) -> None:
 
 
 @app.command("reset")
-def reset_command(
-    ctx: typer.Context,
-    yes: bool = typer.Option(False, "--yes"),
-) -> None:
+def reset_command(ctx: typer.Context, yes: bool = typer.Option(False, "--yes")) -> None:
     """Delete the cache. Configuration and the repository list stay."""
 
     _confirm("Delete the cache? Configuration is kept.", yes)
@@ -536,10 +400,7 @@ def reset_command(
 
 
 @app.command("tui")
-def tui_command(
-    ctx: typer.Context,
-    view: str | None = typer.Option(None, "--view"),
-) -> None:
+def tui_command(ctx: typer.Context, view: str | None = typer.Option(None, "--view")) -> None:
     """Open the interactive interface."""
 
     if view is not None:
@@ -583,61 +444,27 @@ def _run(coro: Coroutine[Any, Any, ResultT]) -> ResultT:
         raise typer.Exit(code=exc.exit_code) from exc
 
 
-def _layout(
-    ctx: typer.Context,
-    views: list[Any],
-    view: str | None,
-) -> tuple[Layout, str]:
+def _layout(ctx: typer.Context, views: list[Any], view: str | None) -> tuple[Layout, str]:
     loaded = _call(ctx.obj.service.load)
     name = view or loaded.config.display.view
     layout = _call(resolve_layout, loaded.config.display, name, views)
     return layout, loaded.config.display.date_format
 
 
-def _emit_views(
-    views: list[Any],
-    output_format: str,
-    date_format: str,
-    layout: Layout,
-) -> None:
+def _emit_views(views: list[Any], output_format: str, date_format: str, layout: Layout) -> None:
     if output_format in {"json", "csv", "markdown"}:
-        sys.stdout.write(
-            render_report(
-                views,
-                output_format,
-                date_format=date_format,
-                fields=layout.list_fields,
-                detail=False,
-            ),
-        )
+        sys.stdout.write(render_report(views, output_format, date_format=date_format, fields=layout.list_fields, detail=False))
         return
     print_repos(views, date_format=date_format, fields=layout.list_fields)
 
 
-def _render_show(
-    shown: RepositoryView,
-    output_format: str,
-    date_format: str,
-    fields: tuple[str, ...] | None,
-) -> str:
+def _render_show(shown: RepositoryView, output_format: str, date_format: str, fields: tuple[str, ...] | None) -> str:
     if fields is None:
-        return _format_detail_pairs(
-            detail_rows(shown, date_format=date_format),
-            output_format,
-        )
-    return render_report(
-        [shown],
-        output_format,
-        date_format=date_format,
-        fields=fields,
-        detail=True,
-    )
+        return _format_detail_pairs(detail_rows(shown, date_format=date_format), output_format)
+    return render_report([shown], output_format, date_format=date_format, fields=fields, detail=True)
 
 
-def _format_detail_pairs(
-    pairs: tuple[tuple[str, str], ...],
-    output_format: str,
-) -> str:
+def _format_detail_pairs(pairs: tuple[tuple[str, str], ...], output_format: str) -> str:
     record = dict(pairs)
     if output_format == "json":
         return json.dumps(record, indent=2) + "\n"

@@ -102,18 +102,11 @@ def write_default_files(directory: Path) -> Path:
     """
 
     config = directory / "config.yml"
-    generate_default_files(
-        (config, directory / "profiles.yml", directory / "repositories.yml"),
-        force=False,
-    )
+    generate_default_files((config, directory / "profiles.yml", directory / "repositories.yml"), force=False)
     return config
 
 
-def generate_default_files(
-    paths: tuple[Path, Path, Path],
-    *,
-    force: bool,
-) -> tuple[tuple[Path, ...], tuple[Path, ...]]:
+def generate_default_files(paths: tuple[Path, Path, Path], *, force: bool) -> tuple[tuple[Path, ...], tuple[Path, ...]]:
     """
     Write the shipped config, profiles, and repositories files.
 

@@ -91,13 +91,7 @@ def collection_count(*, body: object, link: str | None, failed: bool) -> int | N
     return len(body)
 
 
-def codeql_reading(
-    *,
-    status: int,
-    error: str | None,
-    body: object,
-    link: str | None,
-) -> tuple[int | None, str]:
+def codeql_reading(*, status: int, error: str | None, body: object, link: str | None) -> tuple[int | None, str]:
     """
     Return the open CodeQL count, or a short reason when it is missing.
 
@@ -126,13 +120,7 @@ def codeql_reading(
     return None, "Unknown"
 
 
-def dependabot_reading(
-    *,
-    status: int,
-    error: str | None,
-    body: object,
-    link: str | None,
-) -> tuple[int | None, str]:
+def dependabot_reading(*, status: int, error: str | None, body: object, link: str | None) -> tuple[int | None, str]:
     """
     Return the open Dependabot count, or a short reason when it is missing.
 
@@ -162,16 +150,7 @@ def dependabot_reading(
 
 
 def _scanning_is_off(message: str) -> bool:
-    return any(
-        phrase in message
-        for phrase in (
-            "no analysis",
-            "not enabled",
-            "must be enabled",
-            "advanced security",
-            "code security",
-        )
-    )
+    return any(phrase in message for phrase in ("no analysis", "not enabled", "must be enabled", "advanced security", "code security"))
 
 
 def issue_count(open_issues_count: object) -> int | None:

@@ -42,15 +42,7 @@ class GitHubClient:
     """httpx client with shared rate limiting and bounded concurrency."""
 
     def __init__(
-        self,
-        *,
-        api_url: str,
-        token: str | None,
-        timeout: float,
-        retries: int,
-        concurrency: int,
-        transport: httpx.AsyncBaseTransport | None = None,
-        limits: RateLimitController | None = None,
+        self, *, api_url: str, token: str | None, timeout: float, retries: int, concurrency: int, transport: httpx.AsyncBaseTransport | None = None, limits: RateLimitController | None = None
     ) -> None:
         """
         Open a client. Call :meth:`aclose` when the sync run finishes.
@@ -77,13 +69,7 @@ class GitHubClient:
         self.concurrency = concurrency
         self._semaphore = asyncio.Semaphore(concurrency)
         self._limits = limits or RateLimitController()
-        self._http = httpx.AsyncClient(
-            base_url=api_url,
-            headers=headers,
-            timeout=timeout,
-            transport=transport,
-            follow_redirects=True,
-        )
+        self._http = httpx.AsyncClient(base_url=api_url, headers=headers, timeout=timeout, transport=transport, follow_redirects=True)
         self.token = token
 
     async def aclose(self) -> None:
@@ -115,13 +101,7 @@ class GitHubClient:
 
         self._limits.set_listener(listener)
 
-    async def get(
-        self,
-        path: str,
-        *,
-        etag: str | None = None,
-        params: dict[str, str] | None = None,
-    ) -> FetchResult:
+    async def get(self, path: str, *, etag: str | None = None, params: dict[str, str] | None = None) -> FetchResult:
         """
         GET one API path.
 
@@ -140,45 +120,20 @@ class GitHubClient:
         if response is None:
             return FetchResult(0, None, etag, "Network request failed.", False)
         new_etag = response.headers.get("etag") or etag
-        self._limits.observe(
-            response.status_code,
-            {k.lower(): v for k, v in response.headers.items()},
-        )
+        self._limits.observe(response.status_code, {k.lower(): v for k, v in response.headers.items()})
         if response.status_code == 304:
             return FetchResult(304, None, new_etag, None, True)
         if response.status_code >= 400:
-            return FetchResult(
-                response.status_code,
-                None,
-                new_etag,
-                _error_text(response),
-                False,
-            )
-        return FetchResult(
-            response.status_code,
-            _json_body(response),
-            new_etag,
-            None,
-            False,
-            response.headers.get("link"),
-        )
+            return FetchResult(response.status_code, None, new_etag, _error_text(response), False)
+        return FetchResult(response.status_code, _json_body(response), new_etag, None, False, response.headers.get("link"))
 
-    async def _request(
-        self,
-        path: str,
-        headers: dict[str, str],
-        params: dict[str, str] | None,
-    ) -> httpx.Response | None:
+    async def _request(self, path: str, headers: dict[str, str], params: dict[str, str] | None) -> httpx.Response | None:
         attempt = 0
         while True:
             try:
                 async with self._semaphore:
                     await self._limits.wait()
-                    response = await self._http.get(
-                        path,
-                        headers=headers,
-                        params=params,
-                    )
+                    response = await self._http.get(path, headers=headers, params=params)
             except httpx.HTTPError:
                 if attempt >= self._retries:
                     return None
@@ -190,10 +145,7 @@ class GitHubClient:
                 attempt += 1
                 continue
             if _rate_limited(response) and attempt < self._retries:
-                self._limits.observe(
-                    response.status_code,
-                    {key.lower(): value for key, value in response.headers.items()},
-                )
+                self._limits.observe(response.status_code, {key.lower(): value for key, value in response.headers.items()})
                 await self._limits.wait()
                 attempt += 1
                 continue
@@ -223,10 +175,7 @@ def _error_text(response: httpx.Response) -> str:
         payload = response.json()
     except ValueError:
         payload = None
-    if isinstance(payload, dict) and isinstance(payload.get("message"), str):
-        message = payload["message"]
-    else:
-        message = response.text[:300]
+    message = payload["message"] if isinstance(payload, dict) and isinstance(payload.get("message"), str) else response.text[:300]
     if response.status_code == 404:
         return "GitHub returned 404. The repository may be missing or not visible."
     if response.status_code == 401:

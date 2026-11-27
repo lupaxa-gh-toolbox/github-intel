@@ -32,12 +32,7 @@ class RepoDetail(ModalScreen[None]):
 
     BINDINGS = [Binding("escape", "dismiss", "Close", priority=True)]
 
-    def __init__(
-        self,
-        view: RepositoryView,
-        date_format: str,
-        fields: tuple[str, ...] | None = None,
-    ) -> None:
+    def __init__(self, view: RepositoryView, date_format: str, fields: tuple[str, ...] | None = None) -> None:
         """
         Create the popup.
 
@@ -65,17 +60,10 @@ class RepoDetail(ModalScreen[None]):
         with VerticalScroll(id="dialog"):
             yield Static(repo_title(self.view), id="detail-title")
             with Vertical(id="detail"):
-                for field, value in detail_rows(
-                    self.view,
-                    date_format=self.date_format,
-                    fields=self.fields,
-                ):
+                for field, value in detail_rows(self.view, date_format=self.date_format, fields=self.fields):
                     with Horizontal(classes="detail-row"):
                         yield Static(field, classes="detail-field")
-                        yield Static(
-                            _present_cell(field, value, self.view),
-                            classes="detail-value",
-                        )
+                        yield Static(_present_cell(field, value, self.view), classes="detail-value")
 
 
 class ViewPicker(ModalScreen[str | None]):
@@ -113,10 +101,7 @@ class ViewPicker(ModalScreen[str | None]):
 
         self.query_one(OptionList).focus()
 
-    def on_option_list_option_selected(
-        self,
-        event: OptionList.OptionSelected,
-    ) -> None:
+    def on_option_list_option_selected(self, event: OptionList.OptionSelected) -> None:
         """
         Close the picker with the chosen name.
 
@@ -260,12 +245,7 @@ class IntelTui(App[None]):
         for view in self.views:
             counts[view.profile] = counts.get(view.profile, 0) + 1
         for name in loaded.profiles:
-            resolved = resolve_profile(
-                loaded.profiles,
-                name,
-                {},
-                **check_defaults(loaded.config.defaults),
-            )
+            resolved = resolve_profile(loaded.profiles, name, {}, **check_defaults(loaded.config.defaults))
             table.add_row(name, " -> ".join(resolved.chain), str(counts.get(name, 0)))
 
     async def action_config(self) -> None:
@@ -296,10 +276,7 @@ class IntelTui(App[None]):
         except ConfigError as exc:
             self._show_config_error(exc)
             return
-        self.push_screen(
-            ViewPicker(view_names(loaded.config.display)),
-            self._choose_view,
-        )
+        self.push_screen(ViewPicker(view_names(loaded.config.display)), self._choose_view)
 
     async def on_data_table_row_selected(self, event: DataTable.RowSelected) -> None:
         """
@@ -316,9 +293,7 @@ class IntelTui(App[None]):
         view = next((item for item in self.views if item.repo == repo), None)
         if view is None or self._layout is None:
             return
-        self.push_screen(
-            RepoDetail(view, self.date_format, self._layout.detail_fields),
-        )
+        self.push_screen(RepoDetail(view, self.date_format, self._layout.detail_fields))
 
     async def _run_sync(self) -> None:
         try:
@@ -344,10 +319,7 @@ class IntelTui(App[None]):
         except ConfigError as exc:
             self._show_config_error(exc)
             return
-        self.query_one("#summary", Static).update(
-            f"Successful {report.successful}  Failed {report.failed}  "
-            f"Requests {report.requests}  Elapsed {report.elapsed:.1f}s"
-        )
+        self.query_one("#summary", Static).update(f"Successful {report.successful}  Failed {report.failed}  Requests {report.requests}  Elapsed {report.elapsed:.1f}s")
         await self._reload()
 
     def _show_config_error(self, exc: ConfigError) -> None:
@@ -370,11 +342,7 @@ class IntelTui(App[None]):
             return
         self.date_format = loaded.config.display.date_format
         try:
-            layout = resolve_layout(
-                loaded.config.display,
-                self._view_name,
-                self.views,
-            )
+            layout = resolve_layout(loaded.config.display, self._view_name, self.views)
         except ConfigError as exc:
             self._show_config_error(exc)
             return
@@ -425,13 +393,7 @@ class IntelTui(App[None]):
             if folded and folded not in haystack:
                 continue
             painted = list_row(view, fields, self.date_format)
-            table.add_row(
-                *(
-                    _aligned(label, cell)
-                    for label, cell in zip(fields, painted, strict=True)
-                ),
-                key=view.repo,
-            )
+            table.add_row(*(_aligned(label, cell) for label, cell in zip(fields, painted, strict=True)), key=view.repo)
 
 
 def _aligned(label: str, cell: str | Text) -> str | Text:
@@ -478,10 +440,6 @@ def _counts(views: list[RepositoryView]) -> str:
     total = len(views)
     pending = {"Healthy", "Current", "Disabled", "No releases"}
     review = sum(1 for view in views if view.status not in pending)
-    cached = sum(
-        1
-        for view in views
-        if "cached" in view.statuses and "stale" not in view.statuses
-    )
+    cached = sum(1 for view in views if "cached" in view.statuses and "stale" not in view.statuses)
     percent = 0 if total == 0 else round(cached / total * 100)
     return f"Repositories {total}    Need review {review}    Cache fresh {percent}%"

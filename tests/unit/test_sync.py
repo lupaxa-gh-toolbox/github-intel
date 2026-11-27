@@ -103,10 +103,7 @@ def test_second_sync_uses_the_cache(tmp_path: Path) -> None:
 def test_sync_refuses_a_repeat_inside_the_interval(tmp_path: Path) -> None:
     config = write_default_files(tmp_path / "config")
     text = config.read_text(encoding="utf-8")
-    config.write_text(
-        text.replace("interval: 0\n", "interval: 3600\n"),
-        encoding="utf-8",
-    )
+    config.write_text(text.replace("interval: 0\n", "interval: 3600\n"), encoding="utf-8")
     service = Service(config, tmp_path / "data", token_provider=lambda: None)
     service.add("acme/good", None, "upstream", [])
 
@@ -155,11 +152,7 @@ def test_cancelling_during_a_rate_limit_wait_stops(tmp_path: Path) -> None:
     waiting = asyncio.Event()
 
     def handler(request: httpx.Request) -> httpx.Response:
-        return httpx.Response(
-            429,
-            headers={"retry-after": "3600"},
-            json={"message": "rate limit"},
-        )
+        return httpx.Response(429, headers={"retry-after": "3600"}, json={"message": "rate limit"})
 
     def on_progress(report: SyncReport) -> None:
         if report.rate_wait > 0:
@@ -201,14 +194,7 @@ def test_sync_reports_progress_while_repositories_finish(tmp_path: Path) -> None
 
 
 def test_status_line_names_the_repository() -> None:
-    report = SyncReport(
-        repositories=4,
-        successful=1,
-        requests=3,
-        cache_hits=2,
-        latest="acme/good",
-        rate_pauses=1,
-    )
+    report = SyncReport(repositories=4, successful=1, requests=3, cache_hits=2, latest="acme/good", rate_pauses=1)
     text = _status_line(report)
     assert "acme/good  1/4" in text
     assert "requests 3" in text

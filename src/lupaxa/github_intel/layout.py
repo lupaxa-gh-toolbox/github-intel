@@ -104,38 +104,20 @@ def parse_labels(values: list[str]) -> tuple[str, ...]:
 
 def hardcoded_list(views: list[RepositoryView]) -> tuple[str, ...]:
     """Return the default list columns. The repository set does not change them."""
-    return (
-        "Organisation",
-        "Repository",
-        "Visibility",
-        "Language",
-        "Status",
-        "Version",
-        "Release date",
-        "Enabled",
-    )
+    return ("Organisation", "Repository", "Visibility", "Language", "Status", "Version", "Release date", "Enabled")
 
 
-def resolve_layout(
-    display: DisplaySettings,
-    name: str,
-    views: list[RepositoryView],
-) -> Layout:
+def resolve_layout(display: DisplaySettings, name: str, views: list[RepositoryView]) -> Layout:
     """Resolve one named view into list and detail columns."""
     if name != "default" and name not in display.views:
         raise ConfigError(f"Unknown view: {name}.")
     entry = display.views.get(name)
-    list_fields = (
-        hardcoded_list(views) if entry is None or entry.list is None else entry.list
-    )
+    list_fields = hardcoded_list(views) if entry is None or entry.list is None else entry.list
     detail_fields = None if entry is None or entry.detail is None else entry.detail
     return Layout(list_fields, detail_fields)
 
 
 def view_names(display: DisplaySettings) -> tuple[str, ...]:
     """Return saved view names with default first."""
-    others = sorted(
-        (name for name in display.views if name != "default"),
-        key=str.casefold,
-    )
+    others = sorted((name for name in display.views if name != "default"), key=str.casefold)
     return ("default", *others)

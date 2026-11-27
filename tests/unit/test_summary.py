@@ -13,14 +13,7 @@ from lupaxa.github_intel.app import Service
 from lupaxa.github_intel.config.defaults import write_default_files
 from lupaxa.github_intel.config.models import RepositorySpec
 from lupaxa.github_intel.storage.database import Document, StoredCheck
-from lupaxa.github_intel.sync.summary import (
-    codeql_reading,
-    collection_count,
-    dependabot_reading,
-    issue_count,
-    latest_tag,
-    workflow_activity,
-)
+from lupaxa.github_intel.sync.summary import codeql_reading, collection_count, dependabot_reading, issue_count, latest_tag, workflow_activity
 from lupaxa.github_intel.views import (
     _headline,
     _last_push,
@@ -38,35 +31,12 @@ from lupaxa.github_intel.views import (
 
 
 def test_missing_release_is_not_hidden_by_another_failure() -> None:
-    metadata = Document(
-        "acme/demo",
-        "metadata",
-        "{}",
-        None,
-        time.time(),
-        None,
-    )
+    metadata = Document("acme/demo", "metadata", "{}", None, time.time(), None)
     checks = [
-        StoredCheck(
-            "acme/demo",
-            "workflows",
-            "Error",
-            "Could not list workflows.",
-            True,
-            0,
-        ),
-        StoredCheck(
-            "acme/demo",
-            "releases",
-            "No releases",
-            "No published releases found.",
-            False,
-            0,
-        ),
+        StoredCheck("acme/demo", "workflows", "Error", "Could not list workflows.", True, 0),
+        StoredCheck("acme/demo", "releases", "No releases", "No published releases found.", False, 0),
     ]
-    assert _headline(RepositorySpec(repo="acme/demo"), metadata, checks) == (
-        "No releases"
-    )
+    assert _headline(RepositorySpec(repo="acme/demo"), metadata, checks) == ("No releases")
 
 
 def test_stored_file_and_issue_checks_are_hidden() -> None:
@@ -111,16 +81,11 @@ def test_cached_unreleased_status_shows_the_commit_count() -> None:
 
 def test_last_push_is_blank_when_nothing_has_been_pushed() -> None:
     assert _last_push({"pushed_at": "2026-11-18T22:12:59Z", "size": 0}) == ""
-    assert _last_push({"pushed_at": "2026-11-01T12:00:00Z", "size": 4}) == (
-        "2026-11-01T12:00:00Z"
-    )
+    assert _last_push({"pushed_at": "2026-11-01T12:00:00Z", "size": 4}) == ("2026-11-01T12:00:00Z")
 
 
 def test_split_identifier_separates_org_and_repo() -> None:
-    assert split_identifier("lupaxa-gh-toolbox/github-intel") == (
-        "lupaxa-gh-toolbox",
-        "github-intel",
-    )
+    assert split_identifier("lupaxa-gh-toolbox/github-intel") == ("lupaxa-gh-toolbox", "github-intel")
 
 
 def test_latest_tag_skips_drafts() -> None:
@@ -137,12 +102,8 @@ def test_collection_count_uses_the_last_page() -> None:
 
 
 def test_workflow_statuses_use_the_state_colour() -> None:
-    text = workflow_text(
-        (("CI", "Active"), ("Release", "Manually Disabled"), ("Nightly", "Unknown")),
-    )
-    coloured = {
-        text.plain[span.start : span.end]: str(span.style) for span in text.spans
-    }
+    text = workflow_text((("CI", "Active"), ("Release", "Manually Disabled"), ("Nightly", "Unknown")))
+    coloured = {text.plain[span.start : span.end]: str(span.style) for span in text.spans}
     assert coloured["Active"] == "green"
     assert coloured["Manually Disabled"] == "dim"
     assert coloured["Unknown"] == "yellow"
@@ -222,9 +183,7 @@ def test_sync_stores_version_pulls_issues_and_codeql(tmp_path: Path) -> None:
     assert view.open_issues is None
     assert view.codeql is None
     assert view.codeql_reason == "Forbidden"
-    assert quality_text(view.quality_enabled, view.codeql, view.codeql_reason) == (
-        "Forbidden"
-    )
+    assert quality_text(view.quality_enabled, view.codeql, view.codeql_reason) == ("Forbidden")
     assert metric_cells(view, ("Quality",)) == ("Forbidden",)
     assert dict(detail_rows(view))["Quality"] == "Forbidden"
     assert view.last_push == "2026-11-01T12:00:00Z"
@@ -249,9 +208,7 @@ def test_sync_stores_version_pulls_issues_and_codeql(tmp_path: Path) -> None:
     assert view.release_date == "2026-10-01T00:00:00Z"
     assert view.ahead == 3
     assert view.workflows is None
-    assert dict(detail_rows(view))["Workflows"] == (
-        "SKIPPED — Workflow checks are disabled."
-    )
+    assert dict(detail_rows(view))["Workflows"] == ("SKIPPED — Workflow checks are disabled.")
     assert dict(detail_rows(view))["Issues"] == ("SKIPPED — Issue checks are disabled.")
     labels = [field for field, _ in detail_rows(view)]
     assert "Organisation" in labels
@@ -268,70 +225,20 @@ def test_sync_stores_version_pulls_issues_and_codeql(tmp_path: Path) -> None:
 
 
 def test_codeql_reading_names_why_the_count_is_missing() -> None:
-    assert codeql_reading(
-        status=404,
-        error="GitHub returned 404. The repository may be missing or not visible.",
-        body=None,
-        link=None,
-    ) == (None, "No scanning")
-    assert codeql_reading(
-        status=403,
-        error="GitHub returned 403: Code scanning is not enabled for this repository.",
-        body=None,
-        link=None,
-    ) == (None, "No scanning")
-    assert codeql_reading(
-        status=403,
-        error=(
-            "GitHub returned 403: Code Security must be enabled "
-            "for this repository to use code scanning."
-        ),
-        body=None,
-        link=None,
-    ) == (None, "No scanning")
-    assert codeql_reading(
-        status=403,
-        error="GitHub returned 403: no access",
-        body=None,
-        link=None,
-    ) == (None, "Forbidden")
-    assert codeql_reading(
-        status=0,
-        error="Network request failed.",
-        body=None,
-        link=None,
-    ) == (None, "Unknown")
+    assert codeql_reading(status=404, error="GitHub returned 404. The repository may be missing or not visible.", body=None, link=None) == (None, "No scanning")
+    assert codeql_reading(status=403, error="GitHub returned 403: Code scanning is not enabled for this repository.", body=None, link=None) == (None, "No scanning")
+    assert codeql_reading(status=403, error=("GitHub returned 403: Code Security must be enabled for this repository to use code scanning."), body=None, link=None) == (None, "No scanning")
+    assert codeql_reading(status=403, error="GitHub returned 403: no access", body=None, link=None) == (None, "Forbidden")
+    assert codeql_reading(status=0, error="Network request failed.", body=None, link=None) == (None, "Unknown")
     assert codeql_reading(status=200, error=None, body=[], link=None) == (0, "")
 
 
 def test_dependabot_reading_names_why_the_count_is_missing() -> None:
-    disabled = (
-        "GitHub returned 403: Dependabot alerts are disabled for this repository."
-    )
-    assert dependabot_reading(
-        status=403,
-        error=disabled,
-        body=None,
-        link=None,
-    ) == (None, "Disabled")
-    assert dependabot_reading(
-        status=403,
-        error="GitHub returned 403: Resource not accessible by personal access token",
-        body=None,
-        link=None,
-    ) == (None, "Forbidden")
-    assert dependabot_reading(
-        status=404,
-        error="GitHub returned 404. The repository may be missing or not visible.",
-        body=None,
-        link=None,
-    ) == (None, "Forbidden")
-    assert dependabot_reading(
-        status=0,
-        error="Network request failed.",
-        body=None,
-        link=None,
-    ) == (None, "Unknown")
+    disabled = "GitHub returned 403: Dependabot alerts are disabled for this repository."
+    assert dependabot_reading(status=403, error=disabled, body=None, link=None) == (None, "Disabled")
+    assert dependabot_reading(status=403, error="GitHub returned 403: Resource not accessible by personal access token", body=None, link=None) == (None, "Forbidden")
+    assert dependabot_reading(status=404, error="GitHub returned 404. The repository may be missing or not visible.", body=None, link=None) == (None, "Forbidden")
+    assert dependabot_reading(status=0, error="Network request failed.", body=None, link=None) == (None, "Unknown")
     assert dependabot_reading(status=200, error=None, body=[], link=None) == (0, "")
 
 
@@ -346,10 +253,7 @@ def test_codeql_empty_page_is_zero(tmp_path: Path) -> None:
             return httpx.Response(200, json=[])
         if path.endswith(("/releases", "/pulls", "/dependabot/alerts")):
             return httpx.Response(200, json=[])
-        return httpx.Response(
-            200,
-            json={"full_name": "acme/clean", "default_branch": "main"},
-        )
+        return httpx.Response(200, json={"full_name": "acme/clean", "default_branch": "main"})
 
     service.transport = httpx.MockTransport(handler)
     asyncio.run(service.sync())
@@ -389,10 +293,7 @@ def test_workflow_sync_lists_workflows_without_reading_runs(tmp_path: Path) -> N
         if "page=2" in request.url.query.decode():
             message = f"unexpected extra page: {request.url}"
             raise AssertionError(message)
-        return httpx.Response(
-            200,
-            json={"full_name": "acme/good", "default_branch": "main", "size": 1},
-        )
+        return httpx.Response(200, json={"full_name": "acme/good", "default_branch": "main", "size": 1})
 
     service.transport = httpx.MockTransport(handler)
     asyncio.run(service.sync())
@@ -401,13 +302,8 @@ def test_workflow_sync_lists_workflows_without_reading_runs(tmp_path: Path) -> N
         "/repos/acme/good/actions/workflows?per_page=100",
     ]
     view = asyncio.run(service.views())[0]
-    assert view.workflows == (
-        ("CI", "Active"),
-        ("Release", "Manually Disabled"),
-    )
-    assert dict(detail_rows(view))["Workflows"] == (
-        "CI       Active\nRelease  Manually Disabled"
-    )
+    assert view.workflows == (("CI", "Active"), ("Release", "Manually Disabled"))
+    assert dict(detail_rows(view))["Workflows"] == ("CI       Active\nRelease  Manually Disabled")
     labels = [field for field, _value in detail_rows(view)]
     assert labels.count("Workflows") == 1
     assert "Workflow summary" not in labels

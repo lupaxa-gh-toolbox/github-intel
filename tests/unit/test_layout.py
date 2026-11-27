@@ -32,13 +32,7 @@ def test_shipped_template_declares_the_default_view(tmp_path: Path) -> None:
     loaded = load_config(config_path)
     assert loaded.config.display.view == "default"
     popularity = loaded.config.display.views["popularity"]
-    assert popularity.list == (
-        "Organisation",
-        "Repository",
-        "Stars",
-        "Watchers",
-        "Forks",
-    )
+    assert popularity.list == ("Organisation", "Repository", "Stars", "Watchers", "Forks")
     assert popularity.detail is None
     layout = resolve_layout(loaded.config.display, "default", [])
     assert layout.list_fields == hardcoded_list([])
@@ -55,16 +49,7 @@ def test_omitted_views_keep_the_hardcoded_names() -> None:
     assert config.display.views == {}
     layout = resolve_layout(config.display, "default", [])
     assert layout.list_fields == hardcoded_list([])
-    assert layout.list_fields == (
-        "Organisation",
-        "Repository",
-        "Visibility",
-        "Language",
-        "Status",
-        "Version",
-        "Release date",
-        "Enabled",
-    )
+    assert layout.list_fields == ("Organisation", "Repository", "Visibility", "Language", "Status", "Version", "Release date", "Enabled")
     assert layout.detail_fields is None
 
 
@@ -74,7 +59,7 @@ def test_default_entry_can_replace_one_side() -> None:
             "views": {
                 "default": {"list": ["repository", "Status"]},
             },
-        },
+        }
     )
     layout = resolve_layout(config.display, "default", [])
     assert layout.list_fields == ("Repository", "Status")
@@ -90,7 +75,7 @@ def test_saved_view_name_is_resolved_without_a_flag() -> None:
         {
             "view": "compact",
             "views": {"compact": {"list": ["Version"], "detail": ["Status"]}},
-        },
+        }
     )
     layout = resolve_layout(config.display, config.display.view, [])
     assert layout.list_fields == ("Version",)
@@ -132,7 +117,7 @@ def test_padded_view_keys_are_stored_stripped() -> None:
                 " default": {"list": ["Repository"]},
                 "compact": {"list": ["Version"]},
             },
-        },
+        }
     )
     assert " default" not in config.display.views
     assert config.display.views["default"].list == ("Repository",)
@@ -151,7 +136,7 @@ def test_duplicate_view_names_after_strip_are_rejected() -> None:
                     " default": {"list": ["Status"]},
                     "default": {"list": ["Version"]},
                 },
-            },
+            }
         )
 
 
@@ -162,7 +147,7 @@ def test_view_names_put_default_first() -> None:
                 "zeta": {"list": ["Status"]},
                 "alpha": {"detail": ["Status"]},
             },
-        },
+        }
     )
     assert view_names(config.display) == ("default", "alpha", "zeta")
 
@@ -240,12 +225,8 @@ def test_blank_error_is_omitted(view: RepositoryView) -> None:
 
 def test_list_cells_are_blank_when_the_check_is_off(view: RepositoryView) -> None:
     assert field_text(view, "Issues", "DD/MM/YYYY", detail=False) == ""
-    assert field_text(view, "Issues", "DD/MM/YYYY", detail=True).startswith(
-        "SKIPPED — ",
-    )
-    assert field_text(view, "Workflows", "DD/MM/YYYY", detail=False) == (
-        "SKIPPED — Workflow checks are disabled."
-    )
+    assert field_text(view, "Issues", "DD/MM/YYYY", detail=True).startswith("SKIPPED — ")
+    assert field_text(view, "Workflows", "DD/MM/YYYY", detail=False) == ("SKIPPED — Workflow checks are disabled.")
 
 
 def test_repository_name_is_red_when_metadata_failed(view: RepositoryView) -> None:
@@ -255,100 +236,47 @@ def test_repository_name_is_red_when_metadata_failed(view: RepositoryView) -> No
     assert isinstance(painted, Text)
     assert str(painted.style) == "red"
     assert painted.plain == "demo"
-    plain = list_row(
-        replace(view, metadata_error=None),
-        ("Repository",),
-        DEFAULT_DATE_FORMAT,
-    )[0]
+    plain = list_row(replace(view, metadata_error=None), ("Repository",), DEFAULT_DATE_FORMAT)[0]
     assert plain == "demo"
 
 
-def test_disabled_workflows_cell_ignores_the_cached_list(
-    view: RepositoryView,
-) -> None:
+def test_disabled_workflows_cell_ignores_the_cached_list(view: RepositoryView) -> None:
     from lupaxa.github_intel.present import list_row
 
-    off = replace(
-        view,
-        workflows_enabled=False,
-        workflows=(("lint", "success"),),
-    )
+    off = replace(view, workflows_enabled=False, workflows=(("lint", "success"),))
     painted = list_row(off, ("Workflows",), DEFAULT_DATE_FORMAT)[0]
     plain = painted.plain if isinstance(painted, Text) else painted
     assert plain == "SKIPPED — Workflow checks are disabled."
     assert "lint" not in plain
 
 
-def test_failed_workflows_cell_shows_the_error_not_the_cached_list(
-    view: RepositoryView,
-) -> None:
+def test_failed_workflows_cell_shows_the_error_not_the_cached_list(view: RepositoryView) -> None:
     from lupaxa.github_intel.present import list_row
     from lupaxa.github_intel.storage.database import StoredCheck
 
-    failed = replace(
-        view,
-        workflows_enabled=True,
-        workflows=(("lint", "success"),),
-        checks=(
-            StoredCheck(
-                "acme/demo",
-                "workflows",
-                "Error",
-                "Could not list workflows.",
-                True,
-                0,
-            ),
-        ),
-    )
+    failed = replace(view, workflows_enabled=True, workflows=(("lint", "success"),), checks=(StoredCheck("acme/demo", "workflows", "Error", "Could not list workflows.", True, 0),))
     painted = list_row(failed, ("Workflows",), DEFAULT_DATE_FORMAT)[0]
     plain = painted.plain if isinstance(painted, Text) else painted
     assert plain == "Error — Could not list workflows."
     assert "lint" not in plain
 
 
-def test_healthy_workflows_cell_stays_the_coloured_table(
-    view: RepositoryView,
-) -> None:
+def test_healthy_workflows_cell_stays_the_coloured_table(view: RepositoryView) -> None:
     from lupaxa.github_intel.present import list_row
 
-    listed = replace(
-        view,
-        workflows_enabled=True,
-        workflows=(("lint", "success"), ("release", "failure")),
-    )
+    listed = replace(view, workflows_enabled=True, workflows=(("lint", "success"), ("release", "failure")))
     painted = list_row(listed, ("Workflows",), DEFAULT_DATE_FORMAT)[0]
     assert isinstance(painted, Text)
-    assert painted.plain == field_text(
-        listed,
-        "Workflows",
-        DEFAULT_DATE_FORMAT,
-        detail=False,
-    )
+    assert painted.plain == field_text(listed, "Workflows", DEFAULT_DATE_FORMAT, detail=False)
     assert "\n" in painted.plain
     assert any(span.style for span in painted.spans)
 
 
-def test_list_status_is_the_short_word_and_detail_is_the_sentence(
-    view: RepositoryView,
-) -> None:
+def test_list_status_is_the_short_word_and_detail_is_the_sentence(view: RepositoryView) -> None:
     from lupaxa.github_intel.present import _present_cell, list_row
     from lupaxa.github_intel.storage.database import StoredCheck
 
-    current = replace(
-        view,
-        status="Current",
-        metadata_error="",
-        checks=(
-            StoredCheck(
-                "acme/demo",
-                "releases",
-                "Current",
-                "v1 has no newer commits on the default branch.",
-                False,
-                0,
-            ),
-        ),
-    )
+    current = replace(view, status="Current", metadata_error="", checks=(StoredCheck("acme/demo", "releases", "Current", "v1 has no newer commits on the default branch.", False, 0),))
     assert field_text(current, "Status", DEFAULT_DATE_FORMAT, detail=False) == "Current"
     sentence = "v1 has no newer commits on the default branch."
     assert field_text(current, "Status", DEFAULT_DATE_FORMAT, detail=True) == sentence
@@ -426,18 +354,10 @@ def test_list_and_detail_use_the_same_colours(view: RepositoryView) -> None:
     assert str(title.style) == "red"
 
 
-def test_a_differing_releases_check_keeps_its_own_detail_row(
-    view: RepositoryView,
-) -> None:
+def test_a_differing_releases_check_keeps_its_own_detail_row(view: RepositoryView) -> None:
     from lupaxa.github_intel.storage.database import StoredCheck
 
-    errored = replace(
-        view,
-        status="Error",
-        checks=(
-            StoredCheck("acme/demo", "releases", "Current", "Up to date.", False, 0),
-        ),
-    )
+    errored = replace(view, status="Error", checks=(StoredCheck("acme/demo", "releases", "Current", "Up to date.", False, 0),))
     rows = detail_rows(errored)
     labels = [label for label, _value in rows]
     assert labels.count("Status") == 1
@@ -446,23 +366,15 @@ def test_a_differing_releases_check_keeps_its_own_detail_row(
     assert shown["Check releases"] == "Current — Up to date."
 
 
-def test_custom_fields_set_headers_and_right_align_stars(
-    view: RepositoryView,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_custom_fields_set_headers_and_right_align_stars(view: RepositoryView, monkeypatch: pytest.MonkeyPatch) -> None:
     from lupaxa.github_intel.present import print_repos
 
     shown = replace(view, stars=3)
     console = Console(record=True, width=120, force_terminal=False)
-    monkeypatch.setattr(
-        "lupaxa.github_intel.present.stdout_console",
-        lambda: console,
-    )
+    monkeypatch.setattr("lupaxa.github_intel.present.stdout_console", lambda: console)
     print_repos([shown], fields=("Workflows", "Stars"))
     text = console.export_text()
-    header = next(
-        line for line in text.splitlines() if "Workflows" in line and "Stars" in line
-    )
+    header = next(line for line in text.splitlines() if "Workflows" in line and "Stars" in line)
     assert header.index("Workflows") < header.index("Stars")
     assert "Organisation" not in text
     assert "    3" in text
@@ -474,9 +386,7 @@ def test_reports_use_the_resolved_labels_and_human_text() -> None:
     payload = json.loads(render_report([view], "json", fields=fields))
     assert list(payload[0]) == ["Repository", "Description"]
     assert payload[0]["Repository"] == "demo"
-    shown = json.loads(
-        render_report([view], "json", fields=("Status",), detail=True),
-    )
+    shown = json.loads(render_report([view], "json", fields=("Status",), detail=True))
     assert list(shown)[0] == "Metadata error"
     assert shown["Metadata error"] == "boom"
     csv_text = render_report([view], "csv", fields=fields)
@@ -485,10 +395,7 @@ def test_reports_use_the_resolved_labels_and_human_text() -> None:
     assert markdown.startswith("# GitHub Intel Report\n")
     assert "| Repository | Description |" in markdown
     assert "| Updated |" not in markdown
-    flows = _view(
-        workflows_enabled=True,
-        workflows=(("lint|job", "success"), ("release", "failure")),
-    )
+    flows = _view(workflows_enabled=True, workflows=(("lint|job", "success"), ("release", "failure")))
     raw = field_text(flows, "Workflows", DEFAULT_DATE_FORMAT, detail=False)
     assert "\n" in raw
     rendered = render_report([flows], "markdown", fields=("Workflows",))

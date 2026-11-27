@@ -9,10 +9,7 @@ from lupaxa.github_intel.checks.base import CheckResult
 __all__ = ["evaluate_workflows"]
 
 
-def evaluate_workflows(
-    workflows: list[dict[str, Any]] | None,
-    error: str | None,
-) -> CheckResult:
+def evaluate_workflows(workflows: list[dict[str, Any]] | None, error: str | None) -> CheckResult:
     """
     Summarise the workflow list.
 
